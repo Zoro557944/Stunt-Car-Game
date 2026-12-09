@@ -30,6 +30,10 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
   #game { position: fixed; inset: 0; overflow: hidden; }
+  #ui { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; transform-origin: 0 0; z-index: 5; }
+  #ui > *:not(.hud) { pointer-events: auto; }
+  #ui > #touch { pointer-events: none; }
+  #ui .tb { pointer-events: auto; }
   #game canvas { display: block; width: 100% !important; height: 100% !important; }
   .hud { position: fixed; pointer-events: none; z-index: 5; }
   #money { top: 14px; left: 16px; font-size: 30px; font-weight: 800; color: #7dff8a; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
@@ -144,21 +148,21 @@
      haut-gauche : argent | haut-centre : menus | haut-droite : minicarte
      bas-gauche : direction | bas-centre : compteur | bas-droite : pédales, nitro, frein à main */
   #touch, #dchip { display: none; }
-  html.touch { --big: clamp(56px, calc(21 * var(--vh, 1vh)), 84px); --sm: clamp(42px, calc(14 * var(--vh, 1vh)), 60px); --gap: clamp(8px, calc(2.2 * var(--vh, 1vh)), 14px); --pad: max(10px, calc(env(safe-area-inset-left) + 4px)); --padr: max(10px, calc(env(safe-area-inset-right) + 4px)); --padt: max(8px, env(safe-area-inset-top)); --padb: max(0px, env(safe-area-inset-bottom)); }
+  html.touch { --big: clamp(56px, calc(21 * var(--vh, 1vh)), 84px); --sm: clamp(42px, calc(14 * var(--vh, 1vh)), 60px); --gap: clamp(8px, calc(2.2 * var(--vh, 1vh)), 14px); --pad: max(10px, calc(env(safe-area-inset-left) + 4px)); --padr: max(26px, calc(env(safe-area-inset-right) + 18px)); --padt: max(12px, calc(env(safe-area-inset-top) + 6px)); --padb: max(0px, env(safe-area-inset-bottom)); }
   html.touch #touch { display: block; }
   html.touch #qhud { display: none; }
   html.touch #money { top: var(--padt); left: var(--pad); font-size: clamp(18px, calc(6 * var(--vh, 1vh)), 26px); }
-  html.touch #zone { top: calc(8px + clamp(22px, calc(7 * var(--vh, 1vh)), 32px)); left: var(--pad); font-size: 12px; }
-  html.touch #dchip { display: block; top: calc(26px + clamp(22px, calc(7 * var(--vh, 1vh)), 32px)); left: var(--pad); font-size: 12px; font-weight: 700; background: rgba(10,14,22,.6); padding: 3px 8px; border-radius: 10px; }
+  html.touch #zone { top: calc(var(--padt) + clamp(22px, calc(7 * var(--vh, 1vh)), 32px)); left: var(--pad); font-size: 12px; }
+  html.touch #dchip { display: block; top: calc(var(--padt) + 18px + clamp(22px, calc(7 * var(--vh, 1vh)), 32px)); left: var(--pad); font-size: 12px; font-weight: 700; background: rgba(10,14,22,.6); padding: 3px 8px; border-radius: 10px; }
   html.touch #minimap { top: var(--padt); right: var(--padr); width: clamp(84px, calc(27 * var(--vh, 1vh)), 130px); height: clamp(84px, calc(27 * var(--vh, 1vh)), 130px); }
   html.touch #speedo { top: auto; bottom: calc(4px + var(--padb, 0px)); right: auto; left: 50%; transform: translateX(-50%); width: clamp(90px, calc(29 * var(--vh, 1vh)), 130px); height: clamp(90px, calc(29 * var(--vh, 1vh)), 130px); }
   html.touch #topbtns { top: var(--padt); bottom: auto; left: 50%; transform: translateX(-50%); flex-direction: row; gap: 6px; }
   html.touch #topbtns .btn { width: clamp(38px, calc(12 * var(--vh, 1vh)), 46px); height: clamp(38px, calc(12 * var(--vh, 1vh)), 46px); padding: 0; border-radius: 50%; font-size: 18px; display: flex; align-items: center; justify-content: center; }
   html.touch #topbtns .lbl { display: none; }
-  html.touch #quick { top: calc(34px + clamp(22px, calc(7 * var(--vh, 1vh)), 32px) + 22px); left: var(--pad); gap: 6px; }
+  html.touch #quick { top: calc(var(--padt) + 26px + clamp(22px, calc(7 * var(--vh, 1vh)), 32px) + 22px); left: var(--pad); gap: 6px; }
   html.touch .qb { width: clamp(38px, calc(12 * var(--vh, 1vh)), 46px); height: clamp(38px, calc(12 * var(--vh, 1vh)), 46px); font-size: 20px; }
-  html.touch #camname { top: calc(14px + clamp(38px, calc(12 * var(--vh, 1vh)), 46px)); }
-  html.touch #toasts { top: calc(14px + clamp(38px, calc(12 * var(--vh, 1vh)), 46px)); right: auto; left: 50%; transform: translateX(-50%); width: min(300px, 46vw); }
+  html.touch #camname { top: calc(var(--padt) + 6px + clamp(38px, calc(12 * var(--vh, 1vh)), 46px)); }
+  html.touch #toasts { top: calc(var(--padt) + 6px + clamp(38px, calc(12 * var(--vh, 1vh)), 46px)); right: auto; left: 50%; transform: translateX(-50%); width: min(300px, 46vw); }
   html.touch #toasts .toast { padding: 5px 10px; font-size: 12px; }
   html.touch #drift { bottom: calc(12px + clamp(90px, calc(29 * var(--vh, 1vh)), 130px)); font-size: 20px; }
   html.touch #airtime { bottom: calc(40px + clamp(90px, calc(29 * var(--vh, 1vh)), 130px)); font-size: 20px; }
@@ -185,6 +189,7 @@
 </head>
 <body>
 <div id="game"></div>
+<div id="ui">
 
 <div id="money" class="hud">0 $</div>
 <div id="zone" class="hud"></div>
@@ -238,6 +243,28 @@
   <div class="tap">Touche l'écran ou appuie sur une touche pour jouer</div>
 </div>
 
+</div>
+<script>
+  // Le calque d'interface suit exactement la partie visible de l'écran (iPhone : barres et onglets de Safari,
+  // zoom accidentel) : boutons, argent et minicarte ne sont jamais coupés.
+  (function () {
+    var ui = document.getElementById('ui');
+    var vv = window.visualViewport;
+    function fit() {
+      if (!vv) return;
+      ui.style.width = vv.width + 'px';
+      ui.style.height = vv.height + 'px';
+      ui.style.transform = 'translate(' + vv.offsetLeft + 'px,' + vv.offsetTop + 'px)';
+      document.documentElement.style.setProperty('--vh', vv.height / 100 + 'px');
+    }
+    if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+    window.addEventListener('resize', fit);
+    window.addEventListener('orientationchange', function () { [50, 250, 600].forEach(function (t) { setTimeout(fit, t); }); });
+    fit();
+    // pas de zoom au pincement / double appui (Safari ignore user-scalable=no)
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
+  })();
+</script>
 <script src="dist/game.js"></script>
 <script>
   // boutons tactiles caméra / reset
