@@ -9,7 +9,7 @@ import { parseGLB, loadAllModels } from './carglb.js';
 import { loadRealModel, isModelLoaded } from './realcar.js';
 import { buildWorld, zoneAt, SPAWNS } from './world.js';
 import { QuestManager } from './quests.js';
-import { loadSave, writeSave, resetSave } from './save.js';
+import { loadSave, writeSave as writeSaveRaw, resetSave } from './save.js';
 import { Input } from './input.js';
 import { CarAudio } from './audio.js';
 import { UI } from './ui.js';
@@ -26,6 +26,10 @@ const FIXED = 1 / 120;
 const IS_TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 if (IS_TOUCH) document.documentElement.classList.add('touch');
 const fmt = (n) => Math.round(n).toLocaleString('fr-FR');
+let gameRef = null;
+const writeSave = (s) => {
+  if (!gameRef || !gameRef.noSave) writeSaveRaw(s);
+};
 
 class Game {
   constructor() {
@@ -36,9 +40,11 @@ class Game {
   }
 
   async init() {
+    gameRef = this;
     const loading = document.getElementById('loading');
     const progress = (t) => (loading.textContent = t);
-    this.save = loadSave();
+    progress('Chargement de la sauvegarde…');
+    this.save = await loadSave();
     this.input = new Input();
     this.audio = new CarAudio();
     this.audio.setVolume(this.save.settings.volume);
@@ -133,6 +139,7 @@ class Game {
     this.renderer.setAnimationLoop(() => this.frame());
 
     window.addEventListener('beforeunload', () => writeSave(this.save));
+    window.addEventListener('pagehide', () => writeSave(this.save)); // iPhone : fermeture de l'onglet / de l'app
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         writeSave(this.save);
@@ -439,9 +446,19 @@ class Game {
     this.resetStuntState();
   }
 
-  resetProgress() {
-    resetSave();
+  async resetProgress() {
+    this.noSave = true; // plus aucune écriture avant le rechargement
+    await resetSave();
     location.reload();
+  }
+
+  // remplace la partie par celle d'un code de sauvegarde
+  loadFromCode(save) {
+    this.noSave = false;
+    this.save = save;
+    writeSave(save);
+    this.noSave = true;
+    setTimeout(() => location.reload(), 300);
   }
 
   heading() {
@@ -1014,7 +1031,7 @@ class Game {
       this.updateStunts(dt, inp);
       this.updateDriving(dt);
       this.saveTimer += dt;
-      if (this.saveTimer > 5) {
+      if (this.saveTimer > 3) {
         this.saveTimer = 0;
         writeSave(this.save);
       }
