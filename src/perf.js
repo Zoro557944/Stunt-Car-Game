@@ -113,3 +113,51 @@ export function cullTrees(px, pz, radius) {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 }
+
+// ---------- Physique : regroupement des collisions fixes ----------
+// Chaque arbre, immeuble, tremplin… était un corps séparé (≈1400) : la détection de collisions les passait
+// tous en revue à chaque pas. On les regroupe par zone de la carte et par type (même étiquette : toit,
+// tremplin, arbre…), ce qui garde le comportement identique avec beaucoup moins de corps.
+export function mergeStaticBodies(world, CANNON, cell = 120) {
+  const groups = new Map();
+  const keep = [];
+  for (const b of world.bodies) {
+    const s0 = b.shapes[0];
+    const mergeable =
+      b.mass === 0 &&
+      b.shapes.length > 0 &&
+      !b.shapes.some((s) => s.type === CANNON.Shape.types.PLANE || s.type === CANNON.Shape.types.HEIGHTFIELD || s.type === CANNON.Shape.types.TRIMESH) &&
+      s0 &&
+      Math.max(...b.shapes.map((s) => s.boundingSphereRadius)) < cell;
+    if (!mergeable) {
+      keep.push(b);
+      continue;
+    }
+    const tag = b.userData ? JSON.stringify(b.userData) : '';
+    const key = `${tag}|${b.material ? b.material.id : ''}|${Math.floor(b.position.x / cell)},${Math.floor(b.position.z / cell)}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(b);
+  }
+  let before = world.bodies.length;
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    // centre du groupe
+    const c = new CANNON.Vec3();
+    for (const b of list) c.vadd(b.position, c);
+    c.scale(1 / list.length, c);
+    const nb = new CANNON.Body({ mass: 0, material: list[0].material });
+    nb.position.copy(c);
+    nb.userData = list[0].userData;
+    for (const b of list) {
+      for (let i = 0; i < b.shapes.length; i++) {
+        // position / orientation de la forme dans le monde -> relative au nouveau corps
+        const wp = b.quaternion.vmult(b.shapeOffsets[i]).vadd(b.position);
+        const wq = b.quaternion.mult(b.shapeOrientations[i]);
+        nb.addShape(b.shapes[i], wp.vsub(c), wq);
+      }
+      world.removeBody(b);
+    }
+    world.addBody(nb);
+  }
+  return { before, after: world.bodies.length };
+}

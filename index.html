@@ -2,7 +2,15 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05080e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stunt Car">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>Stunt Car Game – Jeu de voiture 3D gratuit en ligne : cascades et supercars</title>
 <meta name="description" content="Stunt Car Game : jeu de voiture 3D gratuit dans le navigateur. Conduis 20 supercars réalistes en monde ouvert, enchaîne sauts, saltos et drifts, atterris sur les toits, termine les quêtes du jour et remplis ton garage. Sans installation, sur PC et mobile.">
 <meta name="robots" content="index, follow">
@@ -21,7 +29,8 @@
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
-  #game canvas { display: block; }
+  #game { position: fixed; inset: 0; overflow: hidden; }
+  #game canvas { display: block; width: 100% !important; height: 100% !important; }
   .hud { position: fixed; pointer-events: none; z-index: 5; }
   #money { top: 14px; left: 16px; font-size: 30px; font-weight: 800; color: #7dff8a; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
   #zone { top: 54px; left: 18px; font-size: 15px; opacity: .9; text-shadow: 0 1px 4px #000; }
@@ -107,7 +116,7 @@
   .q-f { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; }
   .q-f b { color: #7dff8a; }
   .mapwrap { display: flex; gap: 20px; flex-wrap: wrap; }
-  #bigmap { width: min(760px, 90vw, 70vh); height: auto; aspect-ratio: 1; border-radius: 12px; }
+  #bigmap { width: min(760px, 90vw, calc(70 * var(--vh, 1vh))); height: auto; aspect-ratio: 1; border-radius: 12px; }
   .spawns { display: flex; flex-direction: column; gap: 8px; min-width: 200px; }
   .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
   .opts { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
@@ -126,7 +135,7 @@
   html.touch #start .keys-pc { display: none; }
   html.touch #start .keys-touch { display: block; }
   @media (max-height: 480px) { #start p { margin: 6px 0; font-size: 13px; line-height: 1.35; } #play { font-size: 20px !important; padding: 10px 40px !important; margin-top: 6px !important; } }
-  #start h1 { font-size: clamp(32px, min(9vw, 15vh), 96px); margin: 0; font-style: italic; font-weight: 900; letter-spacing: 2px; background: linear-gradient(#ffdf5d,#ff8a00); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 12px rgba(0,0,0,.6)); text-align: center; }
+  #start h1 { font-size: clamp(32px, min(9vw, calc(15 * var(--vh, 1vh))), 96px); margin: 0; font-style: italic; font-weight: 900; letter-spacing: 2px; background: linear-gradient(#ffdf5d,#ff8a00); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 12px rgba(0,0,0,.6)); text-align: center; }
   #start p { opacity: .85; max-width: 640px; text-align: center; line-height: 1.5; padding: 0 16px; }
   #play { font-size: 26px; padding: 14px 54px; margin-top: 12px; display: none; }
   #start.ready #play { display: inline-block; }
@@ -135,38 +144,38 @@
      haut-gauche : argent | haut-centre : menus | haut-droite : minicarte
      bas-gauche : direction | bas-centre : compteur | bas-droite : pédales, nitro, frein à main */
   #touch, #dchip { display: none; }
-  html.touch { --big: clamp(56px, 21vh, 84px); --sm: clamp(42px, 14vh, 60px); --gap: clamp(8px, 2.2vh, 14px); --pad: max(10px, env(safe-area-inset-left)); --padr: max(10px, env(safe-area-inset-right)); }
+  html.touch { --big: clamp(56px, calc(21 * var(--vh, 1vh)), 84px); --sm: clamp(42px, calc(14 * var(--vh, 1vh)), 60px); --gap: clamp(8px, calc(2.2 * var(--vh, 1vh)), 14px); --pad: max(10px, calc(env(safe-area-inset-left) + 4px)); --padr: max(10px, calc(env(safe-area-inset-right) + 4px)); --padt: max(8px, env(safe-area-inset-top)); --padb: max(0px, env(safe-area-inset-bottom)); }
   html.touch #touch { display: block; }
   html.touch #qhud { display: none; }
-  html.touch #money { top: 8px; left: var(--pad); font-size: clamp(18px, 6vh, 26px); }
-  html.touch #zone { top: calc(8px + clamp(22px, 7vh, 32px)); left: var(--pad); font-size: 12px; }
-  html.touch #dchip { display: block; top: calc(26px + clamp(22px, 7vh, 32px)); left: var(--pad); font-size: 12px; font-weight: 700; background: rgba(10,14,22,.6); padding: 3px 8px; border-radius: 10px; }
-  html.touch #minimap { top: 8px; right: var(--padr); width: clamp(84px, 27vh, 130px); height: clamp(84px, 27vh, 130px); }
-  html.touch #speedo { top: auto; bottom: 4px; right: auto; left: 50%; transform: translateX(-50%); width: clamp(90px, 29vh, 130px); height: clamp(90px, 29vh, 130px); }
-  html.touch #topbtns { top: 8px; bottom: auto; left: 50%; transform: translateX(-50%); flex-direction: row; gap: 6px; }
-  html.touch #topbtns .btn { width: clamp(38px, 12vh, 46px); height: clamp(38px, 12vh, 46px); padding: 0; border-radius: 50%; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+  html.touch #money { top: var(--padt); left: var(--pad); font-size: clamp(18px, calc(6 * var(--vh, 1vh)), 26px); }
+  html.touch #zone { top: calc(8px + clamp(22px, calc(7 * var(--vh, 1vh)), 32px)); left: var(--pad); font-size: 12px; }
+  html.touch #dchip { display: block; top: calc(26px + clamp(22px, calc(7 * var(--vh, 1vh)), 32px)); left: var(--pad); font-size: 12px; font-weight: 700; background: rgba(10,14,22,.6); padding: 3px 8px; border-radius: 10px; }
+  html.touch #minimap { top: var(--padt); right: var(--padr); width: clamp(84px, calc(27 * var(--vh, 1vh)), 130px); height: clamp(84px, calc(27 * var(--vh, 1vh)), 130px); }
+  html.touch #speedo { top: auto; bottom: calc(4px + var(--padb, 0px)); right: auto; left: 50%; transform: translateX(-50%); width: clamp(90px, calc(29 * var(--vh, 1vh)), 130px); height: clamp(90px, calc(29 * var(--vh, 1vh)), 130px); }
+  html.touch #topbtns { top: var(--padt); bottom: auto; left: 50%; transform: translateX(-50%); flex-direction: row; gap: 6px; }
+  html.touch #topbtns .btn { width: clamp(38px, calc(12 * var(--vh, 1vh)), 46px); height: clamp(38px, calc(12 * var(--vh, 1vh)), 46px); padding: 0; border-radius: 50%; font-size: 18px; display: flex; align-items: center; justify-content: center; }
   html.touch #topbtns .lbl { display: none; }
-  html.touch #quick { top: calc(34px + clamp(22px, 7vh, 32px) + 22px); left: var(--pad); gap: 6px; }
-  html.touch .qb { width: clamp(38px, 12vh, 46px); height: clamp(38px, 12vh, 46px); font-size: 20px; }
-  html.touch #camname { top: calc(14px + clamp(38px, 12vh, 46px)); }
-  html.touch #toasts { top: calc(14px + clamp(38px, 12vh, 46px)); right: auto; left: 50%; transform: translateX(-50%); width: min(300px, 46vw); }
+  html.touch #quick { top: calc(34px + clamp(22px, calc(7 * var(--vh, 1vh)), 32px) + 22px); left: var(--pad); gap: 6px; }
+  html.touch .qb { width: clamp(38px, calc(12 * var(--vh, 1vh)), 46px); height: clamp(38px, calc(12 * var(--vh, 1vh)), 46px); font-size: 20px; }
+  html.touch #camname { top: calc(14px + clamp(38px, calc(12 * var(--vh, 1vh)), 46px)); }
+  html.touch #toasts { top: calc(14px + clamp(38px, calc(12 * var(--vh, 1vh)), 46px)); right: auto; left: 50%; transform: translateX(-50%); width: min(300px, 46vw); }
   html.touch #toasts .toast { padding: 5px 10px; font-size: 12px; }
-  html.touch #drift { bottom: calc(12px + clamp(90px, 29vh, 130px)); font-size: 20px; }
-  html.touch #airtime { bottom: calc(40px + clamp(90px, 29vh, 130px)); font-size: 20px; }
+  html.touch #drift { bottom: calc(12px + clamp(90px, calc(29 * var(--vh, 1vh)), 130px)); font-size: 20px; }
+  html.touch #airtime { bottom: calc(40px + clamp(90px, calc(29 * var(--vh, 1vh)), 130px)); font-size: 20px; }
   html.touch #popup { top: 34%; font-size: 16px; }
   html.touch #popup .big { font-size: 30px; }
   .tb { position: fixed; z-index: 7; width: var(--big); height: var(--big); border-radius: 50%; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.4); display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: #fff; -webkit-tap-highlight-color: transparent; }
   .tb.on { background: rgba(255,176,0,.6); }
   .tb.sm { width: var(--sm); height: var(--sm); font-size: 14px; }
-  #t-left { left: var(--pad); bottom: var(--gap); }
-  #t-right { left: calc(var(--pad) + var(--big) + var(--gap)); bottom: var(--gap); }
-  #t-gas { right: var(--padr); bottom: var(--gap); }
-  #t-brake { right: calc(var(--padr) + var(--big) + var(--gap)); bottom: var(--gap); }
-  #t-hb { right: calc(var(--padr) + (var(--big) - var(--sm)) / 2); bottom: calc(var(--gap) * 2 + var(--big)); }
-  #t-nitro { right: calc(var(--padr) + var(--big) + var(--gap) + (var(--big) - var(--sm)) / 2); bottom: calc(var(--gap) * 2 + var(--big)); }
+  #t-left { margin-bottom: var(--padb, 0px); left: var(--pad); bottom: var(--gap); }
+  #t-right { margin-bottom: var(--padb, 0px); left: calc(var(--pad) + var(--big) + var(--gap)); bottom: var(--gap); }
+  #t-gas { margin-bottom: var(--padb, 0px); right: var(--padr); bottom: var(--gap); }
+  #t-brake { margin-bottom: var(--padb, 0px); right: calc(var(--padr) + var(--big) + var(--gap)); bottom: var(--gap); }
+  #t-hb { margin-bottom: var(--padb, 0px); right: calc(var(--padr) + (var(--big) - var(--sm)) / 2); bottom: calc(var(--gap) * 2 + var(--big)); }
+  #t-nitro { margin-bottom: var(--padb, 0px); right: calc(var(--padr) + var(--big) + var(--gap) + (var(--big) - var(--sm)) / 2); bottom: calc(var(--gap) * 2 + var(--big)); }
   /* écrans étroits (portrait) : compteur sous la minicarte, menus au-dessus des commandes */
   @media (max-aspect-ratio: 1/1) {
-    html.touch #speedo { bottom: auto; left: auto; transform: none; right: var(--padr); top: calc(16px + clamp(84px, 27vh, 130px)); width: clamp(90px, 16vh, 120px); height: clamp(90px, 16vh, 120px); }
+    html.touch #speedo { bottom: auto; left: auto; transform: none; right: var(--padr); top: calc(16px + clamp(84px, calc(27 * var(--vh, 1vh)), 130px)); width: clamp(90px, calc(16 * var(--vh, 1vh)), 120px); height: clamp(90px, calc(16 * var(--vh, 1vh)), 120px); }
     html.touch #topbtns { top: auto; bottom: calc(var(--gap) * 3 + var(--big) + var(--sm)); }
     html.touch #toasts { top: 38%; }
     html.touch #drift, html.touch #airtime { bottom: auto; top: 30%; }

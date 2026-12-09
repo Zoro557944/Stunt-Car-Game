@@ -241,6 +241,46 @@ export class Vehicle {
     }
   }
 
+  // Anti-traversée à grande vitesse : avant chaque pas de physique, on regarde si la caisse va heurter un
+  // mur pendant ce pas (3 rayons dans le sens du déplacement). Si oui, on retire la vitesse dirigée vers le
+  // mur : la voiture s'arrête contre la façade au lieu de passer au travers (puis sous le sol).
+  preventTunnel(world, dt) {
+    const b = this.body;
+    const v = b.velocity;
+    const sp = Math.hypot(v.x, v.z);
+    if (sp < 12) return;
+    if (!this._ccd) this._ccd = { res: new CANNON.RaycastResult(), from: new CANNON.Vec3(), to: new CANNON.Vec3() };
+    const C = this._ccd;
+    const dx = v.x / sp;
+    const dz = v.z / sp;
+    const reach = sp * dt * 1.5 + this.dim.halfL + 0.3;
+    const side = this.dim.halfW * 0.85;
+    const y = b.position.y + 0.05;
+    for (const s of [0, -1, 1]) {
+      const ox = b.position.x - dz * side * s;
+      const oz = b.position.z + dx * side * s;
+      C.from.set(ox, y, oz);
+      C.to.set(ox + dx * reach, y, oz + dz * reach);
+      C.res.reset();
+      world.raycastClosest(C.from, C.to, { collisionFilterMask: 1, skipBackfaces: true }, C.res);
+      if (!C.res.hasHit) continue;
+      const n = C.res.hitNormalWorld;
+      if (Math.abs(n.y) > 0.5) continue; // pente / tremplin : les roues s'en chargent
+      const into = v.x * n.x + v.z * n.z;
+      if (into >= 0) continue;
+      // distance restante avant que l'avant de la caisse touche le mur
+      const gap = C.res.distance - this.dim.halfL;
+      const step = sp * dt;
+      if (gap > step) continue;
+      // on garde juste ce qu'il faut pour arriver au contact, le reste de la vitesse vers le mur est retiré
+      const keep = Math.max(0, gap) / Math.max(step, 1e-3);
+      const remove = into * (1 - keep);
+      v.x -= n.x * remove;
+      v.z -= n.z * remove;
+      return;
+    }
+  }
+
   isSliding() {
     return this.groundContacts >= 3 && Math.abs(this.lateralSpeed) > 4.5 && Math.abs(this.speed) > 8;
   }

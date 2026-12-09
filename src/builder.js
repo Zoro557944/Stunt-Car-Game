@@ -148,7 +148,14 @@ export class Builder {
       data.push(row);
     }
     const body = new CANNON.Body({ mass: 0, material: this.groundMat });
-    body.addShape(new CANNON.Heightfield(data, { elementSize: es }));
+    const hf = new CANNON.Heightfield(data, { elementSize: es });
+    // cannon-es donne une boîte englobante infinie aux champs de hauteurs : toutes les collines étaient
+    // testées partout, à chaque pas de physique. On fournit la vraie boîte (orientation fixe).
+    hf.calculateWorldAABB = (pos, quat, min, max) => {
+      min.set(pos.x, pos.y - 1, pos.z - 2 * r);
+      max.set(pos.x + 2 * r, pos.y + h + 1, pos.z);
+    };
+    body.addShape(hf);
     body.position.set(x - r, y, z + r);
     body.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     body.userData = { kind: 'bump' };

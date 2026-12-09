@@ -1,0 +1,16 @@
+{
+  "name": "Stunt Car Game",
+  "short_name": "Stunt Car",
+  "description": "Jeu de voiture 3D gratuit : supercars, cascades et quêtes en monde ouvert.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#05080e",
+  "theme_color": "#05080e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

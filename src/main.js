@@ -15,7 +15,7 @@ import { CarAudio } from './audio.js';
 import { UI } from './ui.js';
 import { createSky, GrassField, skyEnvironment } from './scenery.js';
 import { Effects } from './effects.js';
-import { batchStatic, cullTrees } from './perf.js';
+import { batchStatic, cullTrees, mergeStaticBodies } from './perf.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -93,6 +93,8 @@ class Game {
     const before = new Set(this.scene.children);
     const w = buildWorld(this.scene, world, this.mats.ground, this.assets);
     const bs = batchStatic(this.scene, before);
+    const pm = mergeStaticBodies(world, CANNON);
+    console.info('collisions regroupées :', pm.before, '→', pm.after, 'corps');
     console.info('décor regroupé :', bs.before, '→', bs.after, 'objets');
     this.trees = w.trees;
     this.setupStars(w.stars);
@@ -137,7 +139,11 @@ class Game {
         this.audio.mute(true);
       } else if (!this.paused) this.audio.mute(false);
     });
-    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 300));
+    // l'écran change de taille : rotation, barres de Safari, onglets… -> on suit toujours la taille visible
+    const later = () => [60, 250, 600, 1200].forEach((t) => setTimeout(() => this.resize(), t));
+    window.addEventListener('orientationchange', later);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.resize());
+    if (window.ResizeObserver) new ResizeObserver(() => this.resize()).observe(document.getElementById('game'));
     // lancement : bouton JOUER, n'importe quel appui sur l'écran titre, ou une touche du clavier
     const startEl = document.getElementById('start');
     const go = (e) => {
@@ -159,6 +165,9 @@ class Game {
     if (this.started) return;
     this.started = true;
     document.getElementById('start').style.display = 'none';
+    if (IS_TOUCH && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    }
     try {
       this.audio.start();
     } catch (e) {
@@ -242,10 +251,16 @@ class Game {
     this.resize();
   }
 
+  // Taille réellement visible (Safari iOS : barres d'outils, onglets, rotation…)
   resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    this.renderer.setSize(w, h);
+    const el = document.getElementById('game');
+    const vv = window.visualViewport;
+    const w = Math.max(1, Math.round((el && el.clientWidth) || (vv ? vv.width : window.innerWidth)));
+    const h = Math.max(1, Math.round((el && el.clientHeight) || (vv ? vv.height : window.innerHeight)));
+    document.documentElement.style.setProperty('--vh', (vv ? vv.height : h) / 100 + 'px');
+    this.viewW = w;
+    this.viewH = h;
+    this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     if (this.composer) {
@@ -392,9 +407,35 @@ class Game {
     this.snapCamera();
   }
 
+  // Remise sur les roues : posée sur la surface sous la voiture (jamais à moitié dans un mur ou sous le sol)
   resetCar() {
     const p = this.car.body.position;
-    this.car.place(p.x, p.y + 1.6, p.z, this.heading());
+    const fwd = this.car.axes().fwd;
+    const yaw = this.heading();
+    const res = new CANNON.RaycastResult();
+    const tryAt = (x, z) => {
+      res.reset();
+      const top = Math.max(p.y, 0) + 40;
+      this.world.raycastClosest(new CANNON.Vec3(x, top, z), new CANNON.Vec3(x, -5, z), { collisionFilterMask: 1, skipBackfaces: true }, res);
+      return res.hasHit ? res.hitPointWorld.y : 0;
+    };
+    // la surface la plus proche de la hauteur actuelle (évite de se retrouver sur un toit voisin)
+    let x = p.x;
+    let z = p.z;
+    let y = tryAt(x, z);
+    if (y > Math.max(p.y, 0) + 3) {
+      // un mur juste devant : on recule un peu
+      for (const d of [3, 6, 10]) {
+        const yy = tryAt(p.x - fwd.x * d, p.z - fwd.z * d);
+        if (yy <= Math.max(p.y, 0) + 3) {
+          x = p.x - fwd.x * d;
+          z = p.z - fwd.z * d;
+          y = yy;
+          break;
+        }
+      }
+    }
+    this.car.place(x, y + 1.3, z, yaw);
     this.resetStuntState();
   }
 
@@ -648,8 +689,11 @@ class Game {
         this.resetCar();
       }
     } else this.upsideTimer = 0;
-    // tombé hors de la carte
-    if (p.y < -20) this.teleport('city');
+    // passé sous le sol (choc violent, remise contre un mur…) : on remonte la voiture sur la surface
+    if (p.y < -1.2) {
+      if (p.y < -20) this.teleport('city');
+      else this.resetCar();
+    }
   }
 
   // ---------------- Caméras ----------------
@@ -961,6 +1005,7 @@ class Game {
       const maxN = this.maxSteps || 8;
       while (this.acc >= F && n < maxN) {
         this.car.update(ctl, F);
+        this.car.preventTunnel(this.world, F);
         this.world.step(F);
         this.acc -= F;
         n++;
@@ -1001,6 +1046,12 @@ class Game {
     this.ui.drawSpeedo(this.car);
     this.ui.drawMinimap(this.car.body.position.x, this.car.body.position.z, this.camHeading);
     this.ui.update(dt, { zone: this.zone.name, drift: this.drift, air: this.air.on ? this.air.time : 0 });
+    this.sizeTimer = (this.sizeTimer || 0) - dt;
+    if (this.sizeTimer <= 0) {
+      this.sizeTimer = 0.5;
+      const el = document.getElementById('game');
+      if (el && (Math.abs(el.clientWidth - this.viewW) > 1 || Math.abs(el.clientHeight - this.viewH) > 1)) this.resize();
+    }
     this.treeTimer = (this.treeTimer || 0) - dt;
     if (this.treeTimer <= 0) {
       this.treeTimer = 0.5;

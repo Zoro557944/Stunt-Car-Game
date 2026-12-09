@@ -1,7 +1,7 @@
 # Déploiement Netlify : le jeu est déjà compilé dans dist/ (aucune compilation nécessaire).
 # La commande copie seulement les fichiers du jeu dans public/ (sans les sources ni les .glb d'origine).
 [build]
-  command = "rm -rf public && mkdir -p public && cp index.html robots.txt sitemap.xml public/ && cp -r dist public/"
+  command = "rm -rf public && mkdir -p public && cp index.html robots.txt sitemap.xml manifest.webmanifest public/ && cp -r dist icons public/"
   publish = "public"
 
 [build.environment]
