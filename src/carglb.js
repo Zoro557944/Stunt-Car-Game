@@ -81,7 +81,7 @@ export function buildF458(template, def, color, aoTex) {
   root.add(scene);
   const paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.65, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.2 });
   const details = new THREE.MeshStandardMaterial({ color: '#e6e8ec', metalness: 1, roughness: 0.35 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#ffffff', metalness: 0.25, roughness: 0, transmission: 1, transparent: true, opacity: 0.4, envMapIntensity: 1.5 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#202428', metalness: 0.3, roughness: 0.02, transparent: true, opacity: 0.35, depthWrite: false, envMapIntensity: 1.5 });
   const badge = new THREE.MeshStandardMaterial({ color: '#c9ccd1', metalness: 1, roughness: 0.25 });
   const tailMats = [];
   scene.traverse((o) => {
@@ -191,6 +191,13 @@ export function buildImported(template, def, meta, aoTex) {
     if (o.isMesh) {
       o.castShadow = true;
       o.receiveShadow = true;
+      // pas de verre « à transmission » (coûte un second rendu de toute la scène)
+      if (o.material && o.material.transmission > 0) {
+        o.material = o.material.clone();
+        o.material.transmission = 0;
+        o.material.transparent = true;
+        o.material.opacity = Math.min(o.material.opacity, 0.35);
+      }
     }
   });
   let box = new THREE.Box3().setFromObject(scene);

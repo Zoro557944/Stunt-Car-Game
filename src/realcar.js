@@ -106,6 +106,14 @@ export function buildRealCar(template, def, color, aoTex) {
       m.depthWrite = true;
       if (m.map || m.alphaMap) m.alphaTest = 0.5;
     }
+    // verre « à transmission » : remplacé par une simple transparence (sinon toute la scène est dessinée deux fois)
+    if (m.transmission > 0) {
+      if (m === src) m = src.clone();
+      m.transmission = 0;
+      m.transparent = true;
+      m.opacity = Math.min(m.opacity, 0.35);
+      m.depthWrite = false;
+    }
     matCache.set(src, m);
     o.material = m;
     o.castShadow = !glass.includes(m);

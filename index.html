@@ -19,6 +19,9 @@
   #qhud { top: 86px; left: 12px; width: 270px; }
   .qh-title { font-weight: 800; font-size: 13px; letter-spacing: 1px; opacity: .85; margin-bottom: 6px; text-shadow: 0 1px 3px #000; }
   .qh-title small { opacity: .6; }
+  .qh.daily { border-left-color: #4fc3ff; }
+  .q.daily { border-left-color: #4fc3ff; }
+  .dleft { font-size: 12px; text-transform: none; letter-spacing: 0; color: #9fb3c8; font-weight: 600; margin-left: 8px; }
   .qh { background: rgba(10,14,22,.6); border-left: 3px solid #ffb000; border-radius: 6px; padding: 6px 9px; margin-bottom: 6px; font-size: 13px; }
   .qh-name em { float: right; font-style: normal; color: #7dff8a; font-size: 12px; }
   .qh-val { font-size: 11px; opacity: .75; margin-top: 3px; }
@@ -102,19 +105,46 @@
   #play { font-size: 26px; padding: 14px 54px; margin-top: 12px; display: none; }
   #start.ready #play { display: inline-block; }
   #loading { margin-top: 18px; opacity: .8; }
-  /* Tactile */
-  #touch { display: none; }
-  @media (pointer: coarse) {
-    #touch { display: block; }
-    #speedo { width: 140px; height: 140px; bottom: auto; top: 170px; right: 10px; }
-    #toasts { top: 320px; width: 220px; }
-    #minimap { width: 150px; height: 150px; }
-    #qhud { display: none; }
-    #topbtns { top: 90px; bottom: auto; left: 10px; flex-direction: column; }
-  }
-  .tb { position: fixed; z-index: 7; width: 82px; height: 82px; border-radius: 50%; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.4); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 800; color: #fff; }
+  /* Tactile : disposition en zones séparées (rien ne se superpose)
+     haut-gauche : argent | haut-centre : menus | haut-droite : minicarte
+     bas-gauche : direction | bas-centre : compteur | bas-droite : pédales, nitro, frein à main */
+  #touch, .tonly, #dchip { display: none; }
+  html.touch { --big: clamp(56px, 21vh, 84px); --sm: clamp(42px, 14vh, 60px); --gap: clamp(8px, 2.2vh, 14px); --pad: max(10px, env(safe-area-inset-left)); --padr: max(10px, env(safe-area-inset-right)); }
+  html.touch #touch { display: block; }
+  html.touch #qhud { display: none; }
+  html.touch #money { top: 8px; left: var(--pad); font-size: clamp(18px, 6vh, 26px); }
+  html.touch #zone { top: calc(8px + clamp(22px, 7vh, 32px)); left: var(--pad); font-size: 12px; }
+  html.touch #dchip { display: block; top: calc(26px + clamp(22px, 7vh, 32px)); left: var(--pad); font-size: 12px; font-weight: 700; background: rgba(10,14,22,.6); padding: 3px 8px; border-radius: 10px; }
+  html.touch #minimap { top: 8px; right: var(--padr); width: clamp(84px, 27vh, 130px); height: clamp(84px, 27vh, 130px); }
+  html.touch #speedo { top: auto; bottom: 4px; right: auto; left: 50%; transform: translateX(-50%); width: clamp(90px, 29vh, 130px); height: clamp(90px, 29vh, 130px); }
+  html.touch #topbtns { top: 8px; bottom: auto; left: 50%; transform: translateX(-50%); flex-direction: row; gap: 6px; }
+  html.touch #topbtns .btn { width: clamp(38px, 12vh, 46px); height: clamp(38px, 12vh, 46px); padding: 0; border-radius: 50%; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+  html.touch #topbtns .lbl { display: none; }
+  html.touch .tonly { display: flex; }
+  html.touch #camname { top: calc(14px + clamp(38px, 12vh, 46px)); }
+  html.touch #toasts { top: calc(14px + clamp(38px, 12vh, 46px)); right: auto; left: 50%; transform: translateX(-50%); width: min(300px, 46vw); }
+  html.touch #toasts .toast { padding: 5px 10px; font-size: 12px; }
+  html.touch #drift { bottom: calc(12px + clamp(90px, 29vh, 130px)); font-size: 20px; }
+  html.touch #airtime { bottom: calc(40px + clamp(90px, 29vh, 130px)); font-size: 20px; }
+  html.touch #popup { top: 34%; font-size: 16px; }
+  html.touch #popup .big { font-size: 30px; }
+  .tb { position: fixed; z-index: 7; width: var(--big); height: var(--big); border-radius: 50%; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.4); display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: #fff; -webkit-tap-highlight-color: transparent; }
   .tb.on { background: rgba(255,176,0,.6); }
-  .tb.sm { width: 62px; height: 62px; font-size: 16px; }
+  .tb.sm { width: var(--sm); height: var(--sm); font-size: 14px; }
+  #t-left { left: var(--pad); bottom: var(--gap); }
+  #t-right { left: calc(var(--pad) + var(--big) + var(--gap)); bottom: var(--gap); }
+  #t-gas { right: var(--padr); bottom: var(--gap); }
+  #t-brake { right: calc(var(--padr) + var(--big) + var(--gap)); bottom: var(--gap); }
+  #t-hb { right: calc(var(--padr) + (var(--big) - var(--sm)) / 2); bottom: calc(var(--gap) * 2 + var(--big)); }
+  #t-nitro { right: calc(var(--padr) + var(--big) + var(--gap) + (var(--big) - var(--sm)) / 2); bottom: calc(var(--gap) * 2 + var(--big)); }
+  /* écrans étroits (portrait) : compteur sous la minicarte, menus au-dessus des commandes */
+  @media (max-aspect-ratio: 1/1) {
+    html.touch #speedo { bottom: auto; left: auto; transform: none; right: var(--padr); top: calc(16px + clamp(84px, 27vh, 130px)); width: clamp(90px, 16vh, 120px); height: clamp(90px, 16vh, 120px); }
+    html.touch #topbtns { top: auto; bottom: calc(var(--gap) * 3 + var(--big) + var(--sm)); }
+    html.touch #toasts { top: 38%; }
+    html.touch #drift, html.touch #airtime { bottom: auto; top: 30%; }
+    html.touch #airtime { top: 25%; }
+  }
 </style>
 </head>
 <body>
@@ -130,11 +160,14 @@
 <div id="drift" class="hud"></div>
 <div id="airtime" class="hud"></div>
 <div id="toasts" class="hud"></div>
+<div id="dchip" class="hud"></div>
 <div id="topbtns">
-  <button class="btn ghost" data-open="garage">🚗 Garage (G)</button>
-  <button class="btn ghost" data-open="quests">📜 Quêtes (J)</button>
-  <button class="btn ghost" data-open="map">🗺️ Carte (M)</button>
-  <button class="btn ghost" data-open="options">⚙️</button>
+  <button class="btn ghost" data-open="garage" title="Garage">🚗<span class="lbl"> Garage (G)</span></button>
+  <button class="btn ghost" data-open="quests" title="Quêtes">📜<span class="lbl"> Quêtes (J)</span></button>
+  <button class="btn ghost" data-open="map" title="Carte">🗺️<span class="lbl"> Carte (M)</span></button>
+  <button class="btn ghost" data-open="options" title="Options">⚙️</button>
+  <button class="btn ghost tonly" id="t-cam" title="Caméra">🎥</button>
+  <button class="btn ghost tonly" id="t-reset" title="Replacer la voiture">↺</button>
 </div>
 
 <div id="menu">
@@ -149,14 +182,12 @@
 </div>
 
 <div id="touch">
-  <div class="tb" data-touch="left" style="left:20px;bottom:30px">◀</div>
-  <div class="tb" data-touch="right" style="left:118px;bottom:30px">▶</div>
-  <div class="tb" data-touch="gas" style="right:20px;bottom:30px">▲</div>
-  <div class="tb" data-touch="brake" style="right:118px;bottom:30px">▼</div>
-  <div class="tb sm" data-touch="hb" style="right:30px;bottom:130px">FAM</div>
-  <div class="tb sm" data-touch="nitro" style="right:110px;bottom:130px">N2O</div>
-  <div class="tb sm" id="t-cam" style="left:30px;bottom:130px">🎥</div>
-  <div class="tb sm" id="t-reset" style="left:110px;bottom:130px">↺</div>
+  <div class="tb" id="t-left" data-touch="left">◀</div>
+  <div class="tb" id="t-right" data-touch="right">▶</div>
+  <div class="tb" id="t-gas" data-touch="gas">▲</div>
+  <div class="tb" id="t-brake" data-touch="brake">▼</div>
+  <div class="tb sm" id="t-hb" data-touch="hb">FAM</div>
+  <div class="tb sm" id="t-nitro" data-touch="nitro">N2O</div>
 </div>
 
 <div id="start">
@@ -170,8 +201,13 @@
 <script src="dist/game.js"></script>
 <script>
   // boutons tactiles caméra / reset
-  document.getElementById('t-cam').addEventListener('touchstart', function (e) { e.preventDefault(); window.game && window.game.input.pressed.add('KeyC'); });
-  document.getElementById('t-reset').addEventListener('touchstart', function (e) { e.preventDefault(); window.game && window.game.input.pressed.add('KeyR'); });
+  ['t-cam', 'KeyC', 't-reset', 'KeyR'].forEach(function (v, i, a) {
+    if (i % 2) return;
+    var el = document.getElementById(v);
+    var fire = function (e) { e.preventDefault(); e.stopPropagation(); window.game && window.game.input.pressed.add(a[i + 1]); };
+    el.addEventListener('touchstart', fire, { passive: false });
+    el.addEventListener('click', fire);
+  });
 </script>
 </body>
 </html>

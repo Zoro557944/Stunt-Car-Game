@@ -1,5 +1,6 @@
 // Interface : HUD, compteur, minicarte, menus (garage, quêtes, carte, options).
 import { CARS, PAINTS, CREDITS } from './cars.js';
+import { DAILY_BONUS } from './quests.js';
 import thumbsJpg from '../assets/car_thumbs.jpg';
 
 // planche de vignettes (5 colonnes x 4 lignes, dans l'ordre de CARS)
@@ -262,8 +263,23 @@ export class UI {
 
   renderQuestHud() {
     const qm = this.game.quests;
-    const list = qm.active(3);
+    const daily = qm.daily();
+    const nd = daily.filter((q) => qm.dailyDone(q)).length;
+    const chip = document.getElementById('dchip');
+    if (chip) chip.textContent = `📅 ${nd}/${daily.length}`;
+    if (this.el.qhud.offsetParent === null) return; // masqué (écran tactile)
+    const left = daily.filter((q) => !qm.dailyDone(q)).slice(0, 3);
+    const dailyHtml = left
+      .map((q) => {
+        const v = qm.dailyValue(q);
+        return `<div class="qh daily"><div class="qh-name">${q.title} <em>+${fmt(q.reward)} $</em></div>
+          <div class="bar"><i style="width:${Math.min(100, (v / q.target) * 100).toFixed(1)}%"></i></div>
+          <div class="qh-val">${q.fmtVal(Math.min(v, q.target))} / ${q.fmtVal(q.target)}</div></div>`;
+      })
+      .join('');
+    const list = qm.active(left.length ? 2 : 3);
     this.el.qhud.innerHTML =
+      `<div class="qh-title">DU JOUR <small>${nd}/${daily.length}</small></div>` + (dailyHtml || '<div class="qh daily">Toutes terminées ! Reviens demain.</div>') +
       `<div class="qh-title">QUÊTES <small>(J)</small></div>` +
       list
         .map((q) => {
@@ -409,8 +425,23 @@ export class UI {
     const qm = this.game.quests;
     const cats = [...new Set(qm.quests.map((q) => q.cat))];
     const done = qm.quests.filter((q) => qm.isDone(q)).length;
+    const daily = qm.daily();
+    const nd = daily.filter((q) => qm.dailyDone(q)).length;
+    const ms = qm.dailyTimeLeft();
+    const left = `${Math.floor(ms / 3600000)} h ${String(Math.floor((ms % 3600000) / 60000)).padStart(2, '0')}`;
+    const dailyHtml = `<h3>📅 Quêtes du jour <span class="dleft">${nd}/${daily.length} · nouvelles quêtes dans ${left} · bonus 5/5 : +${fmt(DAILY_BONUS)} $${qm.save.daily.bonus ? ' ✔' : ''}</span></h3>
+      <div class="qgrid">${daily
+        .map((q) => {
+          const d = qm.dailyDone(q);
+          const v = Math.min(qm.dailyValue(q), q.target);
+          return `<div class="q daily ${d ? 'done' : ''}"><div class="q-t">${d ? '✔ ' : ''}${q.title}</div>
+          <div class="q-d">${q.desc}</div>
+          <div class="bar"><i style="width:${((v / q.target) * 100).toFixed(1)}%"></i></div>
+          <div class="q-f"><span>${q.fmtVal(v)} / ${q.fmtVal(q.target)}</span><b>+${fmt(q.reward)} $</b></div></div>`;
+        })
+        .join('')}</div>`;
     root.innerHTML =
-      `<div class="qtop"><h2>Quêtes <span>${done} / ${qm.quests.length} terminées</span></h2></div>` +
+      `<div class="qtop"><h2>Quêtes <span>${done} / ${qm.quests.length} terminées</span></h2></div>` + dailyHtml +
       cats
         .map((cat) => {
           const qs = qm.quests.filter((q) => q.cat === cat);
@@ -483,8 +514,9 @@ export class UI {
       <div class="opts">
         <label>Volume <input type="range" min="0" max="1" step="0.05" value="${st.volume}" id="opt-vol"></label>
         <label>Qualité graphique
-          <select id="opt-q"><option value="high" ${st.quality === 'high' ? 'selected' : ''}>Haute (ombres)</option>
-          <option value="low" ${st.quality === 'low' ? 'selected' : ''}>Basse (plus fluide)</option></select></label>
+          <select id="opt-q"><option value="high" ${st.quality === 'high' ? 'selected' : ''}>Haute (ordinateur)</option>
+          <option value="medium" ${st.quality === 'medium' ? 'selected' : ''}>Moyenne</option>
+          <option value="low" ${st.quality === 'low' ? 'selected' : ''}>Basse (téléphone, plus fluide)</option></select></label>
         <button class="btn danger" id="opt-reset">Effacer la sauvegarde</button>
       </div>
       <table class="keys">

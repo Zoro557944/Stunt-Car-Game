@@ -15,6 +15,7 @@ import { CarAudio } from './audio.js';
 import { UI } from './ui.js';
 import { createSky, GrassField, skyEnvironment } from './scenery.js';
 import { Effects } from './effects.js';
+import { batchStatic, cullTrees } from './perf.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -22,6 +23,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 const CAMERAS = ['Poursuite', 'Poursuite (loin)', 'Capot', 'Intérieur', 'Orbite'];
 const FIXED = 1 / 120;
+const IS_TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+if (IS_TOUCH) document.documentElement.classList.add('touch');
 const fmt = (n) => Math.round(n).toLocaleString('fr-FR');
 
 class Game {
@@ -40,6 +43,10 @@ class Game {
     this.audio = new CarAudio();
     this.audio.setVolume(this.save.settings.volume);
     this.camMode = this.save.settings.camera || 0;
+    if (!this.save.settings.autoQ) {
+      this.save.settings.autoQ = true;
+      this.save.settings.quality = IS_TOUCH ? 'low' : 'high';
+    }
     this.paused = true;
 
     // ---- Rendu
@@ -83,7 +90,10 @@ class Game {
     world.addContactMaterial(new CANNON.ContactMaterial(this.mats.chassis, this.mats.ground, { friction: 0.04, restitution: 0.05 }));
 
     // ---- Monde
+    const before = new Set(this.scene.children);
     const w = buildWorld(this.scene, world, this.mats.ground, this.assets);
+    const bs = batchStatic(this.scene, before);
+    console.info('décor regroupé :', bs.before, '→', bs.after, 'objets');
     this.trees = w.trees;
     this.setupStars(w.stars);
     this.grass = new GrassField(this.scene, w.isGrass);
@@ -92,7 +102,7 @@ class Game {
     this.applyQuality();
 
     // ---- Quêtes / UI
-    this.quests = new QuestManager(this.save, (q) => this.onQuestDone(q));
+    this.quests = new QuestManager(this.save, (q) => this.onQuestDone(q), (e) => this.onDaily(e));
     this.ui = new UI(this);
     this.ui.buildMapImage(w.map);
     this.input.bindTouch(document);
@@ -169,20 +179,35 @@ class Game {
     this.composer = comp;
   }
 
+  // Qualité graphique : 'high' (ordinateur), 'medium', 'low' (téléphone, choisie automatiquement au 1er lancement)
   applyQuality() {
-    const high = this.save.settings.quality !== 'low';
-    this.high = high;
-    this.renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio, 1.5) : 1);
-    this.renderer.shadowMap.enabled = high;
+    const q = ['high', 'medium', 'low'].includes(this.save.settings.quality) ? this.save.settings.quality : 'high';
+    this.quality = q;
+    this.high = q === 'high';
+    const dpr = window.devicePixelRatio || 1;
+    this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 1.5) : q === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, IS_TOUCH ? 0.85 : 1));
+    const shadows = q !== 'low';
+    this.renderer.shadowMap.enabled = shadows;
     if (this.sun) {
-      this.sun.castShadow = high;
+      this.sun.castShadow = shadows;
       if (this.sun.shadow.map) {
         this.sun.shadow.map.dispose();
         this.sun.shadow.map = null;
       }
-      this.sun.shadow.mapSize.set(high ? 4096 : 1024, high ? 4096 : 1024);
+      const sz = q === 'high' ? 4096 : 1024;
+      this.sun.shadow.mapSize.set(sz, sz);
     }
-    if (this.grass) this.grass.mesh.visible = high;
+    // distance d'affichage réduite en basse qualité (moins d'objets à dessiner)
+    this.camera.far = q === 'low' ? 1600 : 5000;
+    this.camera.updateProjectionMatrix();
+    if (this.scene.fog) {
+      this.scene.fog.near = q === 'low' ? 250 : 700;
+      this.scene.fog.far = q === 'low' ? 1500 : 4200;
+    }
+    // physique : 60 Hz sur les appareils lents (au lieu de 120 Hz)
+    this.fixed = q === 'low' ? 1 / 60 : 1 / 120;
+    this.maxSteps = q === 'low' ? 4 : 8;
+    if (this.grass) this.grass.mesh.visible = q !== 'low';
     this.scene.traverse((o) => {
       if (o.material) {
         const ms = Array.isArray(o.material) ? o.material : [o.material];
@@ -215,6 +240,7 @@ class Game {
     }
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 1 });
     geo.center();
+    geo.clearGroups(); // un seul appel de dessin par étoile
     const mat = new THREE.MeshStandardMaterial({ color: '#ffd400', emissive: '#ffae00', emissiveIntensity: 0.7, metalness: 0.6, roughness: 0.3 });
     this.stars = list.map(([x, y, z], i) => {
       const found = !!this.save.starsFound[i];
@@ -355,6 +381,19 @@ class Game {
     if (amount <= 0) return;
     this.save.money += amount;
     this.save.stats.moneyEarned += amount;
+  }
+
+  onDaily(e) {
+    if (!this.ui) return;
+    if (e.type === 'new') this.ui.toast('📅 Nouvelles quêtes du jour', '5 nouvelles quêtes à accomplir');
+    else if (e.type === 'done') {
+      this.save.money += e.quest.reward;
+      this.ui.toast('📅 Quête du jour : ' + e.quest.title, `+${fmt(e.quest.reward)} $`, 'good');
+    } else if (e.type === 'bonus') {
+      this.save.money += e.reward;
+      this.ui.popup(['5/5 QUÊTES DU JOUR', `Bonus +${fmt(e.reward)} $`], '#7dff8a');
+    }
+    writeSave(this.save);
   }
 
   onQuestDone(q) {
@@ -832,13 +871,15 @@ class Game {
       }
       this.acc += dt;
       let n = 0;
-      while (this.acc >= FIXED && n < 12) {
-        this.car.update(ctl, FIXED);
-        this.world.step(FIXED);
-        this.acc -= FIXED;
+      const F = this.fixed || FIXED;
+      const maxN = this.maxSteps || 8;
+      while (this.acc >= F && n < maxN) {
+        this.car.update(ctl, F);
+        this.world.step(F);
+        this.acc -= F;
         n++;
       }
-      if (n >= 12) this.acc = 0;
+      if (n >= maxN) this.acc = 0;
       this.updateStunts(dt, inp);
       this.updateDriving(dt);
       this.saveTimer += dt;
@@ -874,7 +915,15 @@ class Game {
     this.ui.drawSpeedo(this.car);
     this.ui.drawMinimap(this.car.body.position.x, this.car.body.position.z, this.camHeading);
     this.ui.update(dt, { zone: this.zone.name, drift: this.drift, air: this.air.on ? this.air.time : 0 });
-    this.grass.update(this.car.body.position.x, this.car.body.position.z, dt);
+    this.treeTimer = (this.treeTimer || 0) - dt;
+    if (this.treeTimer <= 0) {
+      this.treeTimer = 0.5;
+      const bp = this.car.body.position;
+      cullTrees(bp.x, bp.z, this.quality === 'low' ? 420 : this.quality === 'medium' ? 900 : Infinity);
+      const sr = this.quality === 'low' ? 350 : 1e9;
+      for (const st of this.stars) st.mesh.visible = !st.found && Math.hypot(st.x - bp.x, st.z - bp.z) < sr;
+    }
+    if (this.grass.mesh.visible) this.grass.update(this.car.body.position.x, this.car.body.position.z, dt);
     if (!this.paused) this.effects.update(dt, this.car, skid, this.model.visual);
     this.updateCockpit();
     this.render();

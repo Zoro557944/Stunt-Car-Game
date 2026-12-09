@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { registerTrees } from './perf.js';
 
 // ---------- Bruit ----------
 function hash2(x, y) {
@@ -501,6 +502,8 @@ export function placeTrees(scene, positions, rnd) {
       col.setRGB(0.85 + rnd() * 0.3, 0.88 + rnd() * 0.25, 0.75 + rnd() * 0.3);
       leaves.setColorAt(i, col);
     });
+    registerTrees(wood, false);
+    registerTrees(leaves, true);
     for (const im of [wood, leaves]) {
       im.castShadow = true;
       im.receiveShadow = true;

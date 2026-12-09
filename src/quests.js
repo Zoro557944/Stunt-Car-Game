@@ -151,10 +151,47 @@ export function newStats() {
 }
 
 export class QuestManager {
-  constructor(save, onComplete) {
+  constructor(save, onComplete, onDaily = () => {}) {
     this.save = save;
     this.quests = buildQuests();
     this.onComplete = onComplete;
+    this.onDaily = onDaily;
+    ensureDaily(save);
+  }
+
+  // quêtes du jour (objets complets, avec progression depuis le début de la journée)
+  daily() {
+    return this.save.daily.ids.map(dailyQuest);
+  }
+
+  dailyValue(q) {
+    const D = this.save.daily;
+    return Math.max(0, getStat(this.save.stats, q.stat) - (D.base[q.stat] || 0));
+  }
+
+  dailyDone(q) {
+    return !!this.save.daily.done[q.id];
+  }
+
+  // temps restant avant les nouvelles quêtes (minuit, heure locale)
+  dailyTimeLeft() {
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    return next - now;
+  }
+
+  checkDaily() {
+    if (ensureDaily(this.save)) this.onDaily({ type: 'new' });
+    const D = this.save.daily;
+    for (const q of this.daily()) {
+      if (D.done[q.id] || this.dailyValue(q) < q.target) continue;
+      D.done[q.id] = true;
+      this.onDaily({ type: 'done', quest: q });
+    }
+    if (!D.bonus && D.ids.every((id) => D.done[id])) {
+      D.bonus = true;
+      this.onDaily({ type: 'bonus', reward: DAILY_BONUS });
+    }
   }
 
   progress(q) {
@@ -171,6 +208,7 @@ export class QuestManager {
   }
 
   check() {
+    this.checkDaily();
     for (const q of this.quests) {
       if (this.isDone(q)) continue;
       if (this.value(q) >= q.target) {
@@ -203,4 +241,70 @@ export class QuestManager {
     }
     return out;
   }
+}
+
+// ---------------- Quêtes du jour ----------------
+// 5 quêtes tirées au sort chaque jour (même tirage pour une date donnée), progression comptée depuis minuit.
+const DAILY_POOL = [
+  { k: 'dist', stat: 'totalDist', vals: [3000, 6000, 10000], title: (v) => `Rouler ${v / 1000} km`, desc: (v) => `Parcours ${v / 1000} km aujourd'hui.`, unit: (x) => (x / 1000).toFixed(1) + ' km', reward: (v) => v * 0.6 },
+  { k: 'jumps', stat: 'jumps', vals: [10, 20, 35], title: (v) => `${v} sauts`, desc: (v) => `Réalise ${v} sauts aujourd'hui.`, reward: (v) => v * 220 },
+  { k: 'air', stat: 'totalAir', vals: [20, 45, 90], title: (v) => `${v} s en l'air`, desc: (v) => `Cumule ${v} secondes en l'air aujourd'hui.`, unit: (x) => Math.round(x) + ' s', reward: (v) => v * 110 },
+  { k: 'flips', stat: 'flips', vals: [1, 3, 6], title: (v) => `${v} salto${v > 1 ? 's' : ''}`, desc: (v) => `Réussis ${v} salto(s) aujourd'hui (S en l'air).`, reward: (v) => 2500 + v * 900 },
+  { k: 'rolls', stat: 'rolls', vals: [2, 4, 8], title: (v) => `${v} tonneaux`, desc: (v) => `Réussis ${v} tonneaux aujourd'hui (←/→ en l'air).`, reward: (v) => 2000 + v * 700 },
+  { k: 'spins', stat: 'spins', vals: [2, 5], title: (v) => `${v} vrilles`, desc: (v) => `Réussis ${v} vrilles à 360° aujourd'hui (frein à main + ←/→ en l'air).`, reward: (v) => 2000 + v * 900 },
+  { k: 'clean', stat: 'cleanLandings', vals: [5, 10, 20], title: (v) => `${v} réceptions parfaites`, desc: (v) => `Retombe bien à plat ${v} fois aujourd'hui.`, reward: (v) => v * 350 },
+  { k: 'roofs', stat: 'roofLandings', vals: [2, 4, 8], title: (v) => `${v} toits`, desc: (v) => `Atterris ${v} fois sur un toit ou une structure aujourd'hui.`, reward: (v) => v * 1200 },
+  { k: 'drift', stat: 'driftTotal', vals: [300, 800, 1500], title: (v) => `Drift ${v} m`, desc: (v) => `Cumule ${v} m de drift aujourd'hui.`, unit: (x) => Math.round(x) + ' m', reward: (v) => v * 6 },
+  { k: 'money', stat: 'moneyEarned', vals: [5000, 15000, 40000], title: (v) => `Gagner ${fmt(v)} $`, desc: (v) => `Gagne ${fmt(v)} $ aujourd'hui en roulant et en sautant.`, unit: (x) => fmt(x) + ' $', reward: (v) => v * 0.4 },
+  { k: 'nitro', stat: 'nitroTime', vals: [20, 45], title: (v) => `Nitro ${v} s`, desc: (v) => `Utilise la nitro ${v} secondes aujourd'hui.`, unit: (x) => Math.round(x) + ' s', reward: (v) => v * 120 },
+  { k: 'stunt', stat: 'zoneJumps.stunt', vals: [5, 12], title: (v) => `Stunt Park ×${v}`, desc: (v) => `Fais ${v} sauts dans le Stunt Park aujourd'hui.`, reward: (v) => v * 500 },
+  { k: 'park', stat: 'zoneJumps.park', vals: [5, 10], title: (v) => `Bosses du parc ×${v}`, desc: (v) => `Fais ${v} sauts dans le parc central aujourd'hui.`, reward: (v) => v * 450 },
+  { k: 'dirt', stat: 'zoneJumps.dirt', vals: [5, 12], title: (v) => `Motocross ×${v}`, desc: (v) => `Fais ${v} sauts dans le champ de terre aujourd'hui.`, reward: (v) => v * 450 },
+  { k: 'airport', stat: 'zoneJumps.airport', vals: [3, 6], title: (v) => `Aéroport ×${v}`, desc: (v) => `Fais ${v} sauts à l'aéroport aujourd'hui.`, reward: (v) => v * 700 },
+];
+export const DAILY_COUNT = 5;
+export const DAILY_BONUS = 10000;
+
+const getStat = (s, path) => path.split('.').reduce((o, k) => (o ? o[k] : 0), s) || 0;
+
+export function todayKey(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function seeded(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+}
+
+function dailyQuest(id) {
+  const [k, idx] = id.split(':');
+  const t = DAILY_POOL.find((p) => p.k === k);
+  if (!t) return null;
+  const v = t.vals[+idx] ?? t.vals[0];
+  return { id, stat: t.stat, title: t.title(v), desc: t.desc(v), target: v, reward: Math.round(t.reward(v) / 100) * 100, fmtVal: t.unit || ((x) => fmt(x)) };
+}
+
+// Crée / renouvelle les quêtes du jour dans la sauvegarde ; renvoie true si un nouveau jour commence
+export function ensureDaily(save, date = todayKey()) {
+  const d = save.daily;
+  if (d && d.date === date && Array.isArray(d.ids) && d.ids.every(dailyQuest)) return false;
+  const rnd = seeded('stunt-' + date);
+  const pool = DAILY_POOL.slice();
+  const ids = [];
+  while (ids.length < DAILY_COUNT && pool.length) {
+    const t = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+    ids.push(`${t.k}:${Math.floor(rnd() * t.vals.length)}`);
+  }
+  const base = {};
+  for (const id of ids) {
+    const q = dailyQuest(id);
+    base[q.stat] = getStat(save.stats, q.stat);
+  }
+  save.daily = { date, ids, base, done: {}, bonus: false };
+  return true;
 }
