@@ -24,7 +24,7 @@ La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans
 | R | Remettre la voiture sur ses roues |
 | G / J / M | Garage / Quêtes / Carte (téléportation) |
 | Échap / P | Pause & options |
-| En l'air | S/↓ : cabrer (salto arrière) · Z/↑ (ré-appuyer) : piquer · Espace+←/→ : tonneau · Maj+←/→ : vrille (←/→ seul ne fait pas tourner la voiture) |
+| En l'air | S/↓ : cabrer (salto arrière) · Z/↑ (ré-appuyer) : piquer · ←/→ : tonneau · Espace+←/→ : vrille |
 | Souris | Clic-glisser pour regarder autour, molette pour zoomer (caméra orbite) |
 
 Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.

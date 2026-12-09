@@ -125,7 +125,7 @@ export class Vehicle {
 
     // --- Direction : angle réduit avec la vitesse
     const maxSteer = 0.6 / (1 + Math.abs(this.speed) / 22);
-    const target = contacts === 0 ? this.steer : -input.steer * maxSteer; // valeur positive = gauche (figé en l'air)
+    const target = -input.steer * maxSteer; // valeur positive = gauche
     const rate = input.steer !== 0 ? 3.2 : 5.0;
     this.steer += Math.max(-rate * dt, Math.min(rate * dt, target - this.steer));
     v.setSteeringValue(this.steer, 0);

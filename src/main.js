@@ -868,8 +868,6 @@ class Game {
           ctl.roll = 0;
           ctl.yawAir = 0;
         }
-        // nitro utilisée pour la vrille : pas de poussée
-        if (ctl.yawAir) ctl.nitro = false;
       }
       this.acc += dt;
       let n = 0;
