@@ -2,6 +2,7 @@
 import { CARS } from './cars.js';
 
 const km = (m) => m / 1000;
+const REWARD_SCALE = 0.3;
 const fmt = (n) => Math.round(n).toLocaleString('fr-FR');
 
 function tiers(cat, idBase, values, rewardFn, titleFn, descFn, metric, fmtVal = (v) => fmt(v)) {
@@ -68,9 +69,9 @@ export function buildQuests() {
     ...tiers('Figures', 'flips', [1, 5, 20, 50], (v) => 800 + v * 300,
       (v) => `${v} salto${v > 1 ? 's' : ''}`, (v) => `Réalise ${v} salto(s) avant/arrière et retombe sur les roues.`, (s) => s.flips),
     ...tiers('Figures', 'rolls', [1, 5, 20, 50], (v) => 700 + v * 280,
-      (v) => `${v} tonneau${v > 1 ? 'x' : ''}`, (v) => `Réalise ${v} tonneau(x) en l'air et retombe sur les roues.`, (s) => s.rolls),
+      (v) => `${v} tonneau${v > 1 ? 'x' : ''}`, (v) => `Réalise ${v} tonneau(x) en l'air (frein à main + ←/→) et retombe sur les roues.`, (s) => s.rolls),
     ...tiers('Figures', 'spins', [1, 10, 30], (v) => 700 + v * 250,
-      (v) => `${v} vrille${v > 1 ? 's' : ''} 360°`, (v) => `Tourne de 360° à plat en l'air ${v} fois.`, (s) => s.spins),
+      (v) => `${v} vrille${v > 1 ? 's' : ''} 360°`, (v) => `Tourne de 360° à plat en l'air ${v} fois (nitro + ←/→).`, (s) => s.spins),
     ...tiers('Figures', 'clean', [10, 50, 200], (v) => 400 + v * 60,
       (v) => `${v} atterrissages parfaits`, (v) => `Retombe sur 4 roues bien à plat ${v} fois.`, (s) => s.cleanLandings),
     ...tiers('Toits', 'roofs', [1, 10, 50], (v) => 600 + v * 150,
@@ -153,7 +154,8 @@ export function newStats() {
 export class QuestManager {
   constructor(save, onComplete, onDaily = () => {}) {
     this.save = save;
-    this.quests = buildQuests();
+    // récompenses réduites (équilibrage : le jeu était trop facile)
+    this.quests = buildQuests().map((q) => ({ ...q, reward: Math.max(100, Math.round((q.reward * REWARD_SCALE) / 50) * 50) }));
     this.onComplete = onComplete;
     this.onDaily = onDaily;
     ensureDaily(save);
@@ -250,8 +252,8 @@ const DAILY_POOL = [
   { k: 'jumps', stat: 'jumps', vals: [10, 20, 35], title: (v) => `${v} sauts`, desc: (v) => `Réalise ${v} sauts aujourd'hui.`, reward: (v) => v * 220 },
   { k: 'air', stat: 'totalAir', vals: [20, 45, 90], title: (v) => `${v} s en l'air`, desc: (v) => `Cumule ${v} secondes en l'air aujourd'hui.`, unit: (x) => Math.round(x) + ' s', reward: (v) => v * 110 },
   { k: 'flips', stat: 'flips', vals: [1, 3, 6], title: (v) => `${v} salto${v > 1 ? 's' : ''}`, desc: (v) => `Réussis ${v} salto(s) aujourd'hui (S en l'air).`, reward: (v) => 2500 + v * 900 },
-  { k: 'rolls', stat: 'rolls', vals: [2, 4, 8], title: (v) => `${v} tonneaux`, desc: (v) => `Réussis ${v} tonneaux aujourd'hui (←/→ en l'air).`, reward: (v) => 2000 + v * 700 },
-  { k: 'spins', stat: 'spins', vals: [2, 5], title: (v) => `${v} vrilles`, desc: (v) => `Réussis ${v} vrilles à 360° aujourd'hui (frein à main + ←/→ en l'air).`, reward: (v) => 2000 + v * 900 },
+  { k: 'rolls', stat: 'rolls', vals: [2, 4, 8], title: (v) => `${v} tonneaux`, desc: (v) => `Réussis ${v} tonneaux aujourd'hui (frein à main + ←/→ en l'air).`, reward: (v) => 2000 + v * 700 },
+  { k: 'spins', stat: 'spins', vals: [2, 5], title: (v) => `${v} vrilles`, desc: (v) => `Réussis ${v} vrilles à 360° aujourd'hui (nitro + ←/→ en l'air).`, reward: (v) => 2000 + v * 900 },
   { k: 'clean', stat: 'cleanLandings', vals: [5, 10, 20], title: (v) => `${v} réceptions parfaites`, desc: (v) => `Retombe bien à plat ${v} fois aujourd'hui.`, reward: (v) => v * 350 },
   { k: 'roofs', stat: 'roofLandings', vals: [2, 4, 8], title: (v) => `${v} toits`, desc: (v) => `Atterris ${v} fois sur un toit ou une structure aujourd'hui.`, reward: (v) => v * 1200 },
   { k: 'drift', stat: 'driftTotal', vals: [300, 800, 1500], title: (v) => `Drift ${v} m`, desc: (v) => `Cumule ${v} m de drift aujourd'hui.`, unit: (x) => Math.round(x) + ' m', reward: (v) => v * 6 },
@@ -263,7 +265,7 @@ const DAILY_POOL = [
   { k: 'airport', stat: 'zoneJumps.airport', vals: [3, 6], title: (v) => `Aéroport ×${v}`, desc: (v) => `Fais ${v} sauts à l'aéroport aujourd'hui.`, reward: (v) => v * 700 },
 ];
 export const DAILY_COUNT = 5;
-export const DAILY_BONUS = 10000;
+export const DAILY_BONUS = 4000;
 
 const getStat = (s, path) => path.split('.').reduce((o, k) => (o ? o[k] : 0), s) || 0;
 
@@ -286,7 +288,7 @@ function dailyQuest(id) {
   const t = DAILY_POOL.find((p) => p.k === k);
   if (!t) return null;
   const v = t.vals[+idx] ?? t.vals[0];
-  return { id, stat: t.stat, title: t.title(v), desc: t.desc(v), target: v, reward: Math.round(t.reward(v) / 100) * 100, fmtVal: t.unit || ((x) => fmt(x)) };
+  return { id, stat: t.stat, title: t.title(v), desc: t.desc(v), target: v, reward: Math.round((t.reward(v) * 0.4) / 50) * 50, fmtVal: t.unit || ((x) => fmt(x)) };
 }
 
 // Crée / renouvelle les quêtes du jour dans la sauvegarde ; renvoie true si un nouveau jour commence

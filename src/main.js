@@ -505,7 +505,7 @@ class Game {
     S.zoneJumps[zone] = (S.zoneJumps[zone] || 0) + 1;
     S.zoneMaxAir[zone] = Math.max(S.zoneMaxAir[zone] || 0, t);
     if (clean) S.cleanLandings++;
-    let money = t * t * 30 + t * 40 + dist * 3 + flips * 400 + rolls * 350 + spins * 250;
+    let money = t * t * 10 + t * 12 + dist * 0.8 + flips * 150 + rolls * 120 + spins * 100;
     const lines = [`SAUT ${t.toFixed(1)} s`, `${Math.round(dist)} m · hauteur ${Math.round(A.maxH)} m`];
     if (flips) lines.push(`SALTO${flips > 1 ? ' x' + flips : ''} !`);
     if (rolls) lines.push(`TONNEAU${rolls > 1 ? ' x' + rolls : ''} !`);
@@ -514,7 +514,7 @@ class Game {
       S.roofLandings++;
       const first = !S.roofs[roof.id];
       S.roofs[roof.id] = (S.roofs[roof.id] || 0) + 1;
-      money += first ? 1500 : 300;
+      money += first ? 500 : 100;
       lines.push(`TOIT : ${roof.name}${first ? ' (1ère fois !)' : ''}`);
     }
     if (clean) {
@@ -540,7 +540,7 @@ class Game {
       S.totalDist += d;
       const brand = car.def.brand;
       S.brandDist[brand] = (S.brandDist[brand] || 0) + d;
-      if (kmh > 10) this.earn(d * (0.08 + Math.abs(car.speed) / 1000));
+      if (kmh > 10) this.earn(d * (0.025 + Math.abs(car.speed) / 3000));
     }
     if (car.nitroActive) S.nitroTime += dt;
     // drift
@@ -553,7 +553,7 @@ class Game {
         const d = this.drift;
         this.drift = 0;
         if (d >= 15) {
-          const m = Math.round(d * 1.5);
+          const m = Math.round(d * 0.5);
           S.driftTotal += d;
           S.maxDrift = Math.max(S.maxDrift, d);
           this.earn(m);
@@ -573,8 +573,8 @@ class Game {
         st.mesh.visible = false;
         this.save.starsFound[st.i] = true;
         S.stars++;
-        this.earn(1000);
-        this.ui.toast('⭐ Étoile trouvée !', `${S.stars} / ${this.stars.length} · +1 000 $`, 'good');
+        this.earn(400);
+        this.ui.toast('⭐ Étoile trouvée !', `${S.stars} / ${this.stars.length} · +400 $`, 'good');
       }
     }
     // zone
@@ -868,6 +868,8 @@ class Game {
           ctl.roll = 0;
           ctl.yawAir = 0;
         }
+        // nitro utilisée pour la vrille : pas de poussée
+        if (ctl.yawAir) ctl.nitro = false;
       }
       this.acc += dt;
       let n = 0;

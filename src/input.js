@@ -52,9 +52,10 @@ export class Input {
       handbrake: this.has('Space') || t.hb,
       nitro: this.has('ShiftLeft', 'ShiftRight') || t.nitro,
       pitch,
-      // en l'air : gauche/droite = tonneau ; Espace + gauche/droite = vrille
-      roll: this.has('Space') || t.hb ? 0 : target,
-      yawAir: this.has('Space') || t.hb ? -target : 0,
+      // en l'air, ←/→ seul ne fait RIEN (la voiture ne tourne pas) ;
+      // figures volontaires : frein à main + ←/→ = tonneau, nitro + ←/→ = vrille
+      roll: this.has('Space') || t.hb ? target : 0,
+      yawAir: !(this.has('Space') || t.hb) && (this.has('ShiftLeft', 'ShiftRight') || t.nitro) ? -target : 0,
     };
   }
 

@@ -531,7 +531,7 @@ export class UI {
         <tr><td>J</td><td>Quêtes</td></tr>
         <tr><td>M</td><td>Carte / téléportation</td></tr>
         <tr><td>Échap / P</td><td>Pause & options</td></tr>
-        <tr><td>En l'air</td><td>↓ / S : cabrer (salto arrière) · ↑ / Z (ré-appuyer) : piquer · ←/→ : tonneau · Espace + ←/→ : vrille</td></tr>
+        <tr><td>En l'air</td><td>↓ / S : cabrer (salto arrière) · ↑ / Z (ré-appuyer) : piquer · ←/→ seul : rien (la voiture ne tourne pas en l'air) · Espace (frein à main) + ←/→ : tonneau · Maj (nitro) + ←/→ : vrille</td></tr>
         <tr><td>Souris</td><td>Clic-glisser pour regarder autour (caméra orbite), molette pour zoomer</td></tr>
       </table>
       <p class="muted">Gagne de l'argent en roulant (plus tu vas vite, plus tu gagnes), en sautant, en faisant des figures, des drifts, en atterrissant sur les toits et en terminant des quêtes. Ta progression est sauvegardée automatiquement.</p>
