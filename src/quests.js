@@ -46,7 +46,7 @@ const ZONE_QUESTS = [
   ['country', 'Campagne'],
 ];
 
-const BRANDS = ['Lamborghini', 'Ferrari', 'Porsche', 'McLaren', 'Chevrolet', 'Bugatti', 'Koenigsegg', 'Pagani'];
+const BRANDS = ['Lanzarotti', 'Ferrano', 'Pfalzer', 'McLane', 'Chevalier', 'Bugani', 'Kronigsberg', 'Paganelli'];
 
 export function buildQuests() {
   const Q = [];

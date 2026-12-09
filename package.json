@@ -4,8 +4,8 @@
   "private": true,
   "description": "Stunt Car Game - jeu de voiture open world avec cascades",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --format=iife --target=es2020 --minify --outfile=dist/game.js",
-    "watch": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=dist/game.js --watch"
+    "build": "esbuild src/main.js --bundle --format=iife --target=es2020 --minify --loader:.glb=binary --loader:.jpg=binary --loader:.png=binary --loader:.hdr=binary --outfile=dist/game.js",
+    "watch": "esbuild src/main.js --bundle --format=iife --target=es2020 --loader:.glb=binary --loader:.jpg=binary --loader:.png=binary --loader:.hdr=binary --outfile=dist/game.js --watch"
   },
   "dependencies": {
     "cannon-es": "0.20.0",

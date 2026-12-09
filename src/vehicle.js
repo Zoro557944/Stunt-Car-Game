@@ -1,7 +1,7 @@
 // Physique de la voiture (cannon-es RaycastVehicle) — indépendant du rendu.
 // Convention : l'avant de la voiture est l'axe -Z local, Y vers le haut.
 import * as CANNON from 'cannon-es';
-import { DIM } from './cars.js';
+import { carDims, SUSP, MODEL_Y } from './cars.js';
 
 const HP_TO_W = 745.7;
 
@@ -16,11 +16,15 @@ export class Vehicle {
     // Traînée calibrée pour que la vitesse de pointe soit atteinte naturellement
     this.dragK = (power * 0.92) / Math.pow(this.topSpeed, 3);
 
+    const DIM = carDims(def);
+    this.dim = DIM;
     const body = new CANNON.Body({ mass: def.mass, material: materials.chassis });
-    const box = new CANNON.Box(new CANNON.Vec3(DIM.halfW, DIM.halfH, DIM.halfL));
-    body.addShape(box, new CANNON.Vec3(0, 0.12, 0)); // centre de gravité abaissé
-    // Petite "bulle" cabine pour les tonneaux
-    body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW * 0.7, 0.22, DIM.halfL * 0.45)), new CANNON.Vec3(0, 0.62, 0.15));
+    // caisse principale (du soubassement à la ligne d'épaules) + habitacle
+    const bottom = MODEL_Y + 0.15;
+    const shoulder = MODEL_Y + 0.82;
+    const roof = MODEL_Y + def.hgt - 0.05;
+    body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW, (shoulder - bottom) / 2, DIM.halfL)), new CANNON.Vec3(0, (shoulder + bottom) / 2, 0));
+    body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW * 0.7, (roof - shoulder) / 2, DIM.halfL * 0.38)), new CANNON.Vec3(0, (roof + shoulder) / 2, 0.1));
     body.angularDamping = 0.08;
     body.linearDamping = 0.0;
     body.allowSleep = false;
@@ -32,7 +36,7 @@ export class Vehicle {
       radius: DIM.wheelRadius,
       directionLocal: new CANNON.Vec3(0, -1, 0),
       suspensionStiffness: 38,
-      suspensionRestLength: 0.32,
+      suspensionRestLength: SUSP.rest,
       frictionSlip: 3.2 * grip,
       dampingRelaxation: 2.6,
       dampingCompression: 4.2,
@@ -50,7 +54,7 @@ export class Vehicle {
       indexUpAxis: 1,
       indexForwardAxis: 2,
     });
-    const y = -0.02;
+    const y = SUSP.connY;
     // 0: AV gauche, 1: AV droite, 2: AR gauche, 3: AR droite
     const pts = [
       [-DIM.track, y, -DIM.wheelBase],
@@ -120,7 +124,7 @@ export class Vehicle {
     this.groundContacts = contacts;
 
     // --- Direction : angle réduit avec la vitesse
-    const maxSteer = 0.58 / (1 + Math.abs(this.speed) / 22);
+    const maxSteer = 0.6 / (1 + Math.abs(this.speed) / 22);
     const target = -input.steer * maxSteer; // valeur positive = gauche
     const rate = input.steer !== 0 ? 3.2 : 5.0;
     this.steer += Math.max(-rate * dt, Math.min(rate * dt, target - this.steer));
@@ -137,7 +141,7 @@ export class Vehicle {
     else this.nitro = Math.min(1, this.nitro + dt * 0.05);
 
     const power = this.power * (nitroOn ? 1.6 : 1);
-    const tractionMax = this.mass * 9.82 * 1.25 * this.def.grip * (nitroOn ? 1.25 : 1);
+    const tractionMax = this.mass * 9.82 * (this.def.drive === 'AWD' ? 1.15 : 0.98) * (0.6 + 0.4 * this.def.grip) * (nitroOn ? 1.2 : 1);
     if (input.throttle > 0) {
       drive = Math.min(tractionMax, power / Math.max(Math.abs(fwdSpeed), 6)) * input.throttle;
       if (fwdSpeed < -1) {
@@ -170,6 +174,7 @@ export class Vehicle {
     }
     // Frein à main : bloque l'arrière et réduit l'adhérence arrière (drift)
     const hb = input.handbrake ? 1 : 0;
+    this.braking = brake > 0 || hb > 0;
     v.wheelInfos[2].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1);
     v.wheelInfos[3].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1);
     if (hb) {
@@ -232,7 +237,7 @@ export class Vehicle {
       let s = fwdSpeed;
       if (w.sliding && w.engineForce !== 0) s += Math.sign(w.engineForce) * 12;
       if (w.brake > Math.abs(w.engineForce) && hb && i >= 2) s = 0;
-      this.wheelSpin[i] += (s / DIM.wheelRadius) * dt;
+      this.wheelSpin[i] += (s / this.dim.wheelRadius) * dt;
     }
   }
 

@@ -1,9 +1,11 @@
 // STUNT CAR GAME — point d'entrée.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { CARS, carById } from './cars.js';
+import { CARS, carById, WHEEL_R, SUSP, MODEL_Y } from './cars.js';
 import { Vehicle } from './vehicle.js';
-import { buildCarModel } from './carmodel.js';
+import { buildCarVisual, disposeVisual } from './carmodel.js';
+import { loadAssets } from './assets.js';
+import { parseGLB, loadAllModels } from './carglb.js';
 import { buildWorld, zoneAt, SPAWNS } from './world.js';
 import { QuestManager } from './quests.js';
 import { loadSave, writeSave, resetSave } from './save.js';
@@ -17,6 +19,15 @@ const fmt = (n) => Math.round(n).toLocaleString('fr-FR');
 
 class Game {
   constructor() {
+    this.init().catch((e) => {
+      console.error(e);
+      document.getElementById('loading').textContent = 'Erreur : ' + e.message + ' (WebGL est-il activé ?)';
+    });
+  }
+
+  async init() {
+    const loading = document.getElementById('loading');
+    const progress = (t) => (loading.textContent = t);
     this.save = loadSave();
     this.input = new Input();
     this.audio = new CarAudio();
@@ -39,6 +50,27 @@ class Game {
     window.addEventListener('resize', () => this.resize());
     this.resize();
 
+    // ---- Ressources (textures, HDR, modèles 3D)
+    this.assets = await loadAssets(renderer, progress);
+    if (this.assets.envEquirect) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      this.scene.environment = pmrem.fromEquirectangular(this.assets.envEquirect).texture;
+      this.scene.environmentIntensity = 0.9;
+      pmrem.dispose();
+    }
+    progress('Modèles importés…');
+    this.imported = {};
+    const stored = await loadAllModels();
+    for (const id in stored) {
+      try {
+        this.imported[id] = { scene: await parseGLB(stored[id].buffer), meta: stored[id].meta || {} };
+      } catch (e) {
+        console.warn('Import illisible', id, e);
+      }
+    }
+    progress('Construction du monde…');
+    await new Promise((r) => setTimeout(r, 0));
+
     // ---- Physique
     const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -12, 0) });
     world.broadphase = new CANNON.SAPBroadphase(world);
@@ -49,7 +81,7 @@ class Game {
     world.addContactMaterial(new CANNON.ContactMaterial(this.mats.chassis, this.mats.ground, { friction: 0.04, restitution: 0.05 }));
 
     // ---- Monde
-    const w = buildWorld(this.scene, world, this.mats.ground);
+    const w = buildWorld(this.scene, world, this.mats.ground, this.assets);
     this.trees = w.trees;
     this.setupStars(w.stars);
 
@@ -78,6 +110,7 @@ class Game {
     this.clock = new THREE.Clock();
     this.acc = 0;
     this.time = 0;
+    this.frameNo = 0;
     this.renderer.setAnimationLoop(() => this.frame());
 
     window.addEventListener('beforeunload', () => writeSave(this.save));
@@ -197,6 +230,7 @@ class Game {
       yaw = this.heading();
       this.car.remove();
       this.scene.remove(this.model.group);
+      disposeVisual(this.model.visual);
     }
     if (spawn) {
       pos = { x: spawn.x, y: 1.2, z: spawn.z };
@@ -208,14 +242,37 @@ class Game {
     car.place(pos.x, pos.y, pos.z, yaw);
     this.car = car;
     const color = this.save.colors[id] || def.color;
-    this.model = buildCarModel(def, color);
-    this.model.group.traverse((o) => {
-      if (o.isMesh) o.castShadow = true;
-    });
-    this.scene.add(this.model.group);
+    this.buildModel(def, color);
     this.applyCameraVisibility();
     this.resetStuntState();
     writeSave(this.save);
+  }
+
+  buildModel(def, color) {
+    const visual = buildCarVisual(def, color, { assets: this.assets, imported: this.imported });
+    const group = new THREE.Group();
+    visual.root.position.y = MODEL_Y;
+    group.add(visual.root);
+    visual.root.traverse((o) => {
+      if (o.isMesh && !o.material.transparent) o.castShadow = true;
+    });
+    this.scene.add(group);
+    this.model = { group, visual, cams: visual.cams };
+  }
+
+  // remplace le visuel de la voiture actuelle (après import / suppression d'un modèle)
+  rebuildModel() {
+    const def = this.car.def;
+    this.scene.remove(this.model.group);
+    disposeVisual(this.model.visual);
+    this.buildModel(def, this.save.colors[def.id] || def.color);
+    this.applyCameraVisibility();
+  }
+
+  async setImported(id, buffer, meta) {
+    if (buffer) this.imported[id] = { scene: await parseGLB(buffer), meta };
+    else delete this.imported[id];
+    if (this.car.def.id === id) this.rebuildModel();
   }
 
   buyCar(id) {
@@ -232,7 +289,7 @@ class Game {
     if (this.save.money < 500) return;
     this.save.money -= 500;
     this.save.colors[this.save.current] = color;
-    this.model.paint.color.set(color);
+    for (const m of this.model.visual.paint) m.color.set(color);
     writeSave(this.save);
   }
 
@@ -509,8 +566,12 @@ class Game {
   applyCameraVisibility() {
     if (!this.model) return;
     const inside = this.camMode === 3;
-    this.model.glass.opacity = inside ? 0.12 : 0.82;
-    this.model.interior.visible = true;
+    const v = this.model.visual;
+    if (v.fill) v.fill.intensity = inside ? 0.35 : 0;
+    for (const m of v.glass) {
+      if (m.userData.baseOpacity === undefined) m.userData.baseOpacity = m.opacity;
+      m.opacity = inside ? Math.min(m.userData.baseOpacity, 0.12) : m.userData.baseOpacity;
+    }
   }
 
   snapCamera() {
@@ -575,14 +636,14 @@ class Game {
     } else {
       // caméras embarquées
       const local = mode === 2 ? this.model.cams.hood : this.model.cams.interior;
-      g.updateMatrixWorld();
-      const pos = local.clone().applyMatrix4(g.matrixWorld);
+      g.updateMatrixWorld(true);
+      const pos = local.clone().applyMatrix4(this.model.visual.root.matrixWorld);
       cam.position.copy(pos);
       const fwd = new THREE.Vector3(0, mode === 2 ? -0.06 : -0.1, -1).applyQuaternion(g.quaternion);
       const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(g.quaternion);
       cam.up.copy(upv);
       cam.lookAt(pos.clone().add(fwd));
-      fov = mode === 3 ? 72 + Math.min(8, kmh / 40) : fov;
+      fov = mode === 3 ? 62 + Math.min(8, kmh / 40) : fov;
       this.camPos.copy(pos);
     }
     if (Math.abs(cam.fov - fov) > 0.05) {
@@ -601,15 +662,102 @@ class Game {
     g.position.set(b.position.x, b.position.y, b.position.z);
     g.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
     const v = this.car.vehicle;
+    const vis = this.model.visual;
     for (let i = 0; i < 4; i++) {
       const wi = v.wheelInfos[i];
-      const w = this.model.wheels[i];
-      const cp = wi.chassisConnectionPointLocal;
-      w.pivot.position.set(cp.x, cp.y - wi.suspensionLength, cp.z);
+      const w = vis.wheels[i];
+      const c = vis.centers[i];
+      if (!w) continue;
+      w.pivot.position.set(c.x, WHEEL_R + (SUSP.staticLen - wi.suspensionLength), c.z);
       w.pivot.rotation.y = wi.steering;
       w.spin.rotation.x = -this.car.wheelSpin[i];
     }
-    this.model.steering.rotation.z = this.car.steer * 4;
+    if (vis.steering) vis.steering.rotation.z = -this.car.steer * 4;
+    // feux stop
+    const br = this.car.braking && !this.paused;
+    for (const m of vis.brake) m.emissiveIntensity = br ? 3.2 : 0.6;
+    // LED de passage de rapport
+    if (vis.leds) {
+      const f = Math.max(0, (this.car.rpm - 5500) / 2600);
+      const n = Math.round(f * vis.leds.length);
+      const flash = this.car.rpm > 7900 && Math.floor(this.time * 12) % 2;
+      vis.leds.forEach((m, k) => {
+        const col = k < 3 ? 0x20ff40 : k < 6 ? 0xff2020 : 0x3060ff;
+        m.color.setHex(flash ? 0x3060ff : k < n ? col : 0x111111);
+      });
+    }
+  }
+
+  // écrans de bord + rétroviseur (seulement en vue intérieure)
+  updateCockpit() {
+    const vis = this.model.visual;
+    if (this.camMode !== 3 || (this.paused && this.ui.menuOpen)) return;
+    this.frameNo++;
+    if (vis.cluster && this.frameNo % 4 === 0) vis.cluster.draw(this.car);
+    if (vis.nav && this.frameNo % 8 === 2) this.drawNav(vis.nav);
+    if (vis.mirror && this.frameNo % 2 === 1) {
+      const M = vis.mirror;
+      const root = vis.root;
+      root.updateMatrixWorld(true);
+      M.cam.position.copy(M.pos).applyMatrix4(root.matrixWorld);
+      const back = new THREE.Vector3(0, -0.02, 1).transformDirection(root.matrixWorld);
+      M.cam.up.set(0, 1, 0).transformDirection(root.matrixWorld);
+      M.cam.lookAt(M.cam.position.clone().add(back));
+      const r = this.renderer;
+      const au = r.shadowMap.autoUpdate;
+      r.shadowMap.autoUpdate = false;
+      r.setRenderTarget(M.target);
+      r.render(this.scene, M.cam);
+      r.setRenderTarget(null);
+      r.shadowMap.autoUpdate = au;
+    }
+  }
+
+  drawNav(nav) {
+    const c = nav.canvas;
+    const x = c.getContext('2d');
+    const W = c.width;
+    const H = c.height;
+    x.fillStyle = '#0b0f14';
+    x.fillRect(0, 0, W, H);
+    const map = this.ui.mapImage;
+    const p = this.car.body.position;
+    if (map) {
+      // carte centrée sur la voiture, orientée cap en haut
+      const s = this.ui.mapScale;
+      x.save();
+      x.beginPath();
+      x.rect(6, 30, W - 12, H - 70);
+      x.clip();
+      x.translate(W / 2, H * 0.62);
+      x.rotate(this.camHeading);
+      x.scale(2.4, 2.4);
+      x.globalAlpha = 0.9;
+      x.drawImage(map, -map.width / 2 - p.x * s, -map.height / 2 - p.z * s);
+      x.restore();
+    }
+    x.fillStyle = '#2fa8ff';
+    x.beginPath();
+    x.moveTo(W / 2, H * 0.62 - 12);
+    x.lineTo(W / 2 + 8, H * 0.62 + 8);
+    x.lineTo(W / 2, H * 0.62 + 3);
+    x.lineTo(W / 2 - 8, H * 0.62 + 8);
+    x.fill();
+    x.fillStyle = '#ffffff';
+    x.font = 'bold 18px Arial';
+    x.textAlign = 'left';
+    x.fillText(this.zone.name, 10, 22);
+    x.font = '14px Arial';
+    x.fillStyle = '#8fd14f';
+    x.fillText(`${Math.round(this.save.money).toLocaleString('fr-FR')} $`, 10, H - 16);
+    x.textAlign = 'right';
+    x.fillStyle = '#8796a6';
+    x.fillText(`${(this.save.stats.totalDist / 1000).toFixed(1)} km`, W - 10, H - 16);
+    nav.tex.needsUpdate = true;
+  }
+
+  render() {
+    this.renderer.render(this.scene, this.camera);
   }
 
   // ---------------- Boucle ----------------
@@ -699,18 +847,14 @@ class Game {
     this.ui.drawSpeedo(this.car);
     this.ui.drawMinimap(this.car.body.position.x, this.car.body.position.z, this.camHeading);
     this.ui.update(dt, { zone: this.zone.name, drift: this.drift, air: this.air.on ? this.air.time : 0 });
-    this.renderer.render(this.scene, this.camera);
+    this.updateCockpit();
+    this.render();
     I.endFrame();
   }
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  try {
-    window.game = new Game();
-  } catch (e) {
-    console.error(e);
-    document.getElementById('loading').textContent = 'Erreur : ' + e.message + ' (WebGL est-il activé ?)';
-  }
+  window.game = new Game();
 });
 
 export { CARS };

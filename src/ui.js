@@ -1,5 +1,6 @@
 // Interface : HUD, compteur, minicarte, menus (garage, quêtes, carte, options).
 import { CARS, PAINTS } from './cars.js';
+import { saveModel, deleteModel } from './carglb.js';
 import { SPAWNS, MAP_HALF } from './world.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -314,7 +315,12 @@ export class UI {
     root.innerHTML = `
       <div class="garage-top">
         <div><h2>${cur.brand} <span>${cur.name}</span></h2>
-        <div class="paint">Peinture (500 $) : ${paints}</div></div>
+        <div class="paint">Peinture (500 $) : ${paints}</div>
+        <div class="import">Modèle 3D perso (.glb) :
+          <label class="btn small">Importer…<input type="file" id="glb-file" accept=".glb,.gltf" hidden></label>
+          <label class="chk"><input type="checkbox" id="glb-flip"> retourner 180°</label>
+          ${g.imported && g.imported[cur.id] ? '<button class="btn small" id="glb-del">Remettre le modèle d\'origine</button>' : ''}
+        </div></div>
         <div class="wallet">${fmt(save.money)} $</div>
       </div>
       <div class="cars">${CARS.map((c) => {
@@ -353,6 +359,33 @@ export class UI {
         this.renderMenu();
       }),
     );
+    const file = root.querySelector('#glb-file');
+    file.addEventListener('change', async () => {
+      const f = file.files[0];
+      if (!f) return;
+      if (!/\.glb$/i.test(f.name)) {
+        this.toast('Format non supporté', 'Utilise un fichier .glb (glTF binaire)', 'bad');
+        return;
+      }
+      const meta = { flip: root.querySelector('#glb-flip').checked, name: f.name };
+      try {
+        const buf = await f.arrayBuffer();
+        await g.setImported(cur.id, buf, meta);
+        await saveModel(cur.id, buf, meta);
+        this.toast('Modèle importé', `${f.name} → ${cur.brand} ${cur.name}`, 'good');
+      } catch (e) {
+        console.error(e);
+        this.toast('Import impossible', String(e.message || e), 'bad');
+      }
+      this.renderMenu();
+    });
+    const del = root.querySelector('#glb-del');
+    if (del)
+      del.addEventListener('click', async () => {
+        await deleteModel(cur.id);
+        await g.setImported(cur.id, null);
+        this.renderMenu();
+      });
     root.querySelectorAll('[data-paint]').forEach((el) =>
       el.addEventListener('click', () => {
         if (save.money < 500) {
