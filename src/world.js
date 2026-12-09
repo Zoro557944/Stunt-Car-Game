@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { Builder, DIRS, mulberry32 } from './builder.js';
-import { makeTextures, facadeTexture } from './textures.js';
+import { makeTextures } from './textures.js';
+import { antiTile, groundTextures, roadTexture, facadeMaps, buildMountains, placeTrees, patchAlphaMap } from './scenery.js';
 
 export const MAP_HALF = 1150;
 
@@ -31,8 +32,10 @@ export const SPAWNS = [
   { id: 'hills', name: 'Collines', x: 0, z: 630, yaw: DIRS.S },
 ];
 
-export function buildWorld(scene, world, groundMat) {
+export function buildWorld(scene, world, groundMat, assets = {}) {
   const T = makeTextures();
+  const G = groundTextures();
+  const RD = roadTexture();
   const B = new Builder(scene, world, groundMat);
   const rnd = mulberry32(20261209);
   const R = (a, b) => a + rnd() * (b - a);
@@ -40,38 +43,40 @@ export function buildWorld(scene, world, groundMat) {
   const lamb = (opts) => new THREE.MeshLambertMaterial(opts);
   const std = (opts) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.0, ...opts });
 
+  const grassMap = assets.grass || T.grass;
+  const grassStd = (color, extra = {}) =>
+    antiTile(std({ map: grassMap, normalMap: assets.grassNormal || null, normalScale: new THREE.Vector2(0.8, 0.8), color, roughness: 0.95, envMapIntensity: 0.4, ...extra }), { macro: 0.012, amount: 0.4 });
+  const PO = (f) => ({ polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f });
   const M = {
-    grass: lamb({ map: T.grass }),
-    park: lamb({ map: T.parkGrass }),
-    hill: lamb({ map: T.grass, color: '#cfe8b0' }),
-    asphalt: lamb({ map: T.asphalt }),
-    road: lamb({ map: T.road, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    concrete: lamb({ map: T.concrete, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    concreteSolid: lamb({ map: T.concrete }),
-    dirt: lamb({ map: T.dirt, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    dirtSolid: lamb({ map: T.dirt }),
-    roof: lamb({ map: T.concrete, color: '#8d8f93' }),
-    ramp: std({ map: T.ramp, color: '#ffffff' }),
-    rampRed: std({ map: T.ramp, color: '#ff7a5c' }),
-    rampBlue: std({ map: T.ramp, color: '#7fb8ff' }),
-    runway: lamb({ map: T.runway, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    white: lamb({ color: '#f1f1f1' }),
-    glass: std({ color: '#5b8fb8', roughness: 0.2, metalness: 0.4 }),
-    trunk: lamb({ color: '#6b4a2b' }),
-    leaves: lamb({ color: '#2f7d32' }),
-    leaves2: lamb({ color: '#3f9a3a' }),
-    rock: lamb({ color: '#7b7d80' }),
-    snow: lamb({ color: '#f5f7fa' }),
+    grass: grassStd('#c4d6a4'),
+    park: grassStd('#d4e8b2', PO(-1)),
+    hill: grassStd('#bcd29c'),
+    road: std({ map: RD.map, normalMap: RD.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.82, envMapIntensity: 0.5, ...PO(-2) }),
+    concrete: antiTile(std({ map: G.concrete.map, normalMap: G.concrete.normal, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.9, envMapIntensity: 0.5, ...PO(-1) }), { macro: 0.02, amount: 0.15, tint: new THREE.Color('#9a9080') }),
+    concreteSolid: std({ map: G.concrete.map, normalMap: G.concrete.normal, roughness: 0.9, envMapIntensity: 0.5 }),
+    dirt: antiTile(std({ map: G.dirt.map, normalMap: G.dirt.normal, roughness: 1, envMapIntensity: 0.3, ...PO(-1) }), { macro: 0.03, amount: 0.3, tint: new THREE.Color('#8a6a48') }),
+    dirtSolid: antiTile(std({ map: G.dirt.map, normalMap: G.dirt.normal, roughness: 1, envMapIntensity: 0.3 }), { macro: 0.03, amount: 0.3, tint: new THREE.Color('#8a6a48') }),
+    roof: std({ map: G.concrete.map, normalMap: G.concrete.normal, color: '#8d8f93', roughness: 0.95, envMapIntensity: 0.4 }),
+    ramp: std({ map: T.ramp, color: '#ffffff', roughness: 0.6, metalness: 0.3 }),
+    rampRed: std({ map: T.ramp, color: '#ff7a5c', roughness: 0.6, metalness: 0.3 }),
+    rampBlue: std({ map: T.ramp, color: '#7fb8ff', roughness: 0.6, metalness: 0.3 }),
+    runway: std({ map: T.runway, roughness: 0.85, envMapIntensity: 0.5, ...PO(-2) }),
+    white: std({ color: '#f1f1f1', roughness: 0.35, metalness: 0.1 }),
+    glass: std({ color: '#5b8fb8', roughness: 0.08, metalness: 0.8 }),
   };
+  M.dirtPatch = std({ map: G.dirt.map, normalMap: G.dirt.normal, roughness: 1, envMapIntensity: 0.3, alphaMap: patchAlphaMap(), transparent: true, depthWrite: false, ...PO(-1) });
   const facades = [
-    facadeTexture('#c9c3b8', '#36506b', 0),
-    facadeTexture('#8e9aa6', '#1e3348', 1),
-    facadeTexture('#2b3d52', '#5c87b0', 2),
-    facadeTexture('#b5654a', '#2c3e50', 0),
-    facadeTexture('#e0dccf', '#4a6a85', 1),
-    facadeTexture('#6b7078', '#8fb3d1', 2),
-    facadeTexture('#d9c7a0', '#3b4f63', 0),
-  ].map((t) => lamb({ map: t }));
+    ['#c9c3b8', '#36506b', 0],
+    ['#8e9aa6', '#1e3348', 1],
+    ['#2b3d52', '#5c87b0', 2],
+    ['#b5654a', '#2c3e50', 0],
+    ['#e0dccf', '#4a6a85', 1],
+    ['#6b7078', '#8fb3d1', 2],
+    ['#d9c7a0', '#3b4f63', 0],
+  ].map(([w, g, st]) => {
+    const f = facadeMaps(w, g, st);
+    return new THREE.MeshStandardMaterial({ map: f.map, roughnessMap: f.rm, metalnessMap: f.rm, roughness: 1, metalness: 1, envMapIntensity: 1.1 });
+  });
   const bMat = (i) => [facades[i], facades[i], M.roof, M.roof, facades[i], facades[i]];
 
   function building(x, z, w, d, h, style, tag, y = 0) {
@@ -341,7 +346,7 @@ export function buildWorld(scene, world, groundMat) {
   // Parc à conteneurs
   {
     const cols = ['#c0392b', '#2980b9', '#27ae60', '#f39c12', '#8e44ad', '#16a085'];
-    const cMats = cols.map((c) => lamb({ color: c }));
+    const cMats = cols.map((c) => std({ color: c, roughness: 0.6, metalness: 0.4 }));
     const tag = { kind: 'roof', id: 'container', name: 'Conteneurs' };
     for (let k = 0; k < 6; k++) {
       const x = 240 + k * 2.6;
@@ -370,7 +375,7 @@ export function buildWorld(scene, world, groundMat) {
   // Saut au-dessus des bus
   B.wedge({ x: 650, z: 140, w: 12, L: 20, h: 4, rot: DIRS.N, mat: M.ramp });
   {
-    const busMat = lamb({ color: '#f2c200' });
+    const busMat = std({ color: '#f2c200', roughness: 0.4, metalness: 0.2 });
     for (let k = 0; k < 6; k++) B.box({ x: 650, z: 118 - k * 3.2, w: 12, d: 2.8, h: 3.4, mat: busMat, tag: { kind: 'roof', id: 'bus', name: 'Toit des bus' }, mapColor: '#f2c200' });
   }
   landingRamp({ x: 650, z: 70, w: 12, L: 20, h: 4, dir: 'S', mat: M.ramp });
@@ -456,67 +461,96 @@ export function buildWorld(scene, world, groundMat) {
   }
   // Arbres (instancés)
   const treePos = [];
-  for (let k = 0; k < 700 && treePos.length < 420; k++) {
+  const treeOk = (x, z) =>
+    !(inZone(x, z, 6) || nearRoad(x, z) || Math.abs(Math.abs(x) - 1050) < 14 || Math.abs(Math.abs(z) - 1050) < 14 || Math.abs(x) > 1140 || Math.abs(z) > 1140);
+  for (let k = 0; k < 1200 && treePos.length < 450; k++) {
     const x = R(-1130, 1130);
     const z = R(-1130, 1130);
-    if (inZone(x, z, 6) || nearRoad(x, z)) continue;
-    if (Math.abs(Math.abs(x) - 1050) < 14 || Math.abs(Math.abs(z) - 1050) < 14) continue;
-    treePos.push([x, z, R(0.8, 1.4)]);
+    if (!treeOk(x, z)) continue;
+    treePos.push([x, z, R(0.8, 1.3)]);
   }
+  // bosquets / forêts
+  for (let f = 0; f < 22; f++) {
+    const fx = R(-1100, 1100);
+    const fz = R(-1100, 1100);
+    const pine = rnd() < 0.45;
+    const n = 12 + Math.floor(rnd() * 20);
+    for (let k = 0; k < n; k++) {
+      const a = rnd() * Math.PI * 2;
+      const d = Math.sqrt(rnd()) * 40;
+      const x = fx + Math.cos(a) * d;
+      const z = fz + Math.sin(a) * d;
+      if (!treeOk(x, z)) continue;
+      treePos.push([x, z, R(0.85, 1.35), pine ? 3 + (k % 2) : k % 3]);
+    }
+  }
+  // bosses de terre dans l'herbe (avec tache de terre autour)
+  const dirtMound = (x, z, r, h) => {
+    B.bump({ x, z, r, h, mat: M.dirtSolid, mapColor: '#7a5233' });
+    const g = new THREE.PlaneGeometry(r * 3.2, r * 3.2).rotateX(-Math.PI / 2);
+    const uv = g.attributes.uv;
+    const patch = new THREE.Mesh(g, M.dirtPatch);
+    patch.position.set(x, 0.04, z);
+    patch.rotation.y = rnd() * Math.PI;
+    patch.receiveShadow = true;
+    patch.renderOrder = 1;
+    // UV : terre à l'échelle (6 m), masque sur toute la tache (canal 1)
+    g.setAttribute('uv1', uv.clone());
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * r * 3.2) / 6, (uv.getY(i) * r * 3.2) / 6);
+    scene.add(patch);
+  };
+  for (let k = 0, made = 0; k < 400 && made < 90; k++) {
+    const x = R(-1110, 1110);
+    const z = R(-1110, 1110);
+    const r = R(4, 11);
+    if (inZone(x, z, r + 8) || !treeOk(x, z)) continue;
+    if (Math.abs(Math.abs(x) - 1050) < r + 14 || Math.abs(Math.abs(z) - 1050) < r + 14 || Math.abs(x) < r + 14 || Math.abs(z) < r + 14) continue;
+    if (treePos.some(([tx, tz]) => (tx - x) ** 2 + (tz - z) ** 2 < (r + 4) ** 2)) continue;
+    // parfois une série de bosses (rythmique)
+    if (rnd() < 0.3) {
+      const a = rnd() * Math.PI;
+      for (let j = 0; j < 4; j++) dirtMound(x + Math.cos(a) * j * r * 1.9, z + Math.sin(a) * j * r * 1.9, r * 0.7, R(0.8, 1.6));
+    } else dirtMound(x, z, r, R(0.9, Math.min(3.2, r * 0.3)));
+    made++;
+  }
+  // quelques bosses de terre dans le parc et les collines
+  for (const [x, z, r, h] of [[-50, 10, 5, 1.1], [50, -10, 5, 1.2], [10, 52, 4, 0.9], [-12, -52, 4, 0.9]]) dirtMound(x, z, r, h);
+  for (const [x, z, r, h] of [[-120, 820, 9, 2.4], [100, 840, 8, 2], [20, 950, 10, 2.8], [-300, 700, 7, 1.8], [300, 700, 8, 2.2]]) dirtMound(x, z, r, h);
   // arbres du parc
   for (let k = 0; k < 18; k++) {
     const a = (k / 18) * Math.PI * 2;
     treePos.push([Math.cos(a) * 58, Math.sin(a) * 58, 0.8]);
   }
-  {
-    const trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 4, 6).translate(0, 2, 0);
-    const leafGeo = new THREE.ConeGeometry(2.8, 7, 7).translate(0, 7, 0);
-    const leafGeo2 = new THREE.IcosahedronGeometry(3, 0).translate(0, 6.2, 0);
-    const trunks = new THREE.InstancedMesh(trunkGeo, M.trunk, treePos.length);
-    const leaves = new THREE.InstancedMesh(leafGeo, M.leaves, treePos.length);
-    const leaves2 = new THREE.InstancedMesh(leafGeo2, M.leaves2, treePos.length);
-    const m4 = new THREE.Matrix4();
-    const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
-    treePos.forEach(([x, z, s], i) => {
-      m4.makeScale(s, s, s).setPosition(x, 0, z);
-      trunks.setMatrixAt(i, m4);
-      const round = i % 3 === 0;
-      leaves.setMatrixAt(i, round ? hidden : m4);
-      leaves2.setMatrixAt(i, round ? m4 : hidden);
-      const b = new CANNON.Body({ mass: 0, material: groundMat });
-      b.addShape(new CANNON.Box(new CANNON.Vec3(0.45 * s, 3, 0.45 * s)));
-      b.position.set(x, 3, z);
-      b.userData = { kind: 'tree' };
-      world.addBody(b);
-    });
-    for (const im of [trunks, leaves, leaves2]) {
-      im.castShadow = true;
-      im.receiveShadow = true;
-      scene.add(im);
-    }
-    B.trees = treePos;
+  // collisions des troncs
+  for (const [x, z, sc] of treePos) {
+    const b = new CANNON.Body({ mass: 0, material: groundMat });
+    b.addShape(new CANNON.Box(new CANNON.Vec3(0.45 * sc, 3, 0.45 * sc)));
+    b.position.set(x, 3, z);
+    b.userData = { kind: 'tree' };
+    world.addBody(b);
   }
-  // Montagnes en bordure (décor)
-  {
-    const geo = new THREE.ConeGeometry(1, 1, 7);
-    const n = 60;
-    const im = new THREE.InstancedMesh(geo, M.rock, n);
-    const im2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), M.snow, n);
-    const m4 = new THREE.Matrix4();
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2;
-      const rr = R(1400, 1650);
-      const h = R(180, 380);
-      const r = R(160, 260);
-      const x = Math.cos(a) * rr;
-      const z = Math.sin(a) * rr;
-      m4.makeScale(r, h, r).setPosition(x, h / 2 - 5, z);
-      im.setMatrixAt(k, m4);
-      m4.makeScale(r * 0.3, h * 0.3, r * 0.3).setPosition(x, h - 5 - h * 0.15 + 0.5, z);
-      im2.setMatrixAt(k, m4);
-    }
-    scene.add(im, im2);
-  }
+  placeTrees(scene, treePos, rnd);
+  B.trees = treePos;
 
-  return { builder: B, stars, map: B.map, trees: B.trees };
+  // Montagnes (moins nombreuses, en relief, avec roche et neige)
+  buildMountains(scene, rnd, [
+    { x: -1650, z: -1350, r: 520, h: 420 },
+    { x: -400, z: -1800, r: 480, h: 330, sx: 1.3 },
+    { x: 700, z: -1750, r: 520, h: 460 },
+    { x: 1750, z: -900, r: 450, h: 300 },
+    { x: 1800, z: 600, r: 420, h: 260, snow: 0.8 },
+    { x: 1500, z: 1600, r: 520, h: 380 },
+    { x: 300, z: 1850, r: 460, h: 320, sx: 1.4 },
+    { x: -1200, z: 1700, r: 520, h: 440 },
+    { x: -1850, z: 400, r: 480, h: 300, snow: 0.75 },
+    { x: -1800, z: -500, r: 380, h: 220, snow: 0.9 },
+  ]);
+
+  const isGrass = (x, z) => {
+    if (Math.abs(x) < 61 && Math.abs(z) < 61) return true; // parc
+    if (Math.abs(x) > 1140 || Math.abs(z) > 1140) return false;
+    if (nearRoad(x, z) || Math.abs(Math.abs(x) - 1050) < 10 || Math.abs(Math.abs(z) - 1050) < 10) return false;
+    return !ZONES.some((zn) => zn.id !== 'hills' && zn.id !== 'park' && x > zn.x0 - 2 && x < zn.x1 + 2 && z > zn.z0 - 2 && z < zn.z1 + 2);
+  };
+  return { builder: B, stars, map: B.map, trees: B.trees, isGrass };
 }

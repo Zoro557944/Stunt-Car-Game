@@ -110,7 +110,9 @@ export function buildInterior(def, body, cabin, accentColor) {
   const zS0 = body.zF + body.L * cab.s0;
   const zS1 = body.zF + body.L * cab.s1;
   const base0 = cabin.base(cab.s0).yb;
-  const eye = new THREE.Vector3(drvX, Math.min(H - 0.15, base0 + 0.3), zS1 + 0.3);
+  const eyeZ = Math.max(zS1 + 0.38, zS0 + 1.26);
+  const roofAtEye = cabin.roofY((eyeZ - body.zF) / body.L);
+  const eye = new THREE.Vector3(drvX, Math.min(roofAtEye - 0.12, H - 0.14, base0 + 0.33), eyeZ);
   const accent = new THREE.Color(accentColor);
   const black = leatherMat('#141416', T, 0.65);
   const black2 = new THREE.MeshStandardMaterial({ color: '#1d1e21', map: T.alcantara, roughness: 0.95 });
@@ -132,7 +134,7 @@ export function buildInterior(def, body, cabin, accentColor) {
   // ---- Planche de bord (profil extrudé)
   const dashTop = base0 + 0.03;
   const prof = new THREE.Shape();
-  const dz = 0.62;
+  const dz = Math.max(0.5, eye.z - 0.74 - zS0);
   prof.moveTo(0, dashTop);
   prof.bezierCurveTo(0.2, dashTop + 0.02, 0.45, dashTop + 0.03, dz, dashTop - 0.02);
   prof.bezierCurveTo(dz + 0.06, dashTop - 0.08, dz + 0.04, dashTop - 0.2, dz - 0.04, dashTop - 0.3);
@@ -372,23 +374,22 @@ export function buildInterior(def, body, cabin, accentColor) {
     const liner = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#2a2b2e', roughness: 1, side: THREE.DoubleSide }));
     g.add(liner);
     for (const s of [-1, 1]) {
-      const vis = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.012, 0.16, 2, 0.005), black2);
-      const pp = cabin.point(cab.s1 + 0.005, s * 0.28);
-      vis.position.set(pp.x, pp.y - 0.05, pp.z + 0.06);
-      vis.rotation.x = 0.2;
+      const vis = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.012, 0.13, 2, 0.005), black2);
+      const pp = cabin.point(cab.s1 + 0.02, s * 0.28);
+      vis.position.set(pp.x, pp.y - 0.035, pp.z + 0.05);
+      vis.rotation.x = 0.05;
       g.add(vis);
     }
   }
 
   // ---- Rétroviseur intérieur (rendu réel vers l'arrière)
   const target = new THREE.WebGLRenderTarget(320, 96, { samples: 0 });
-  target.texture.colorSpace = THREE.SRGBColorSpace;
   const mp = cabin.point(cab.s1 + 0.003, 0);
   const mirrorPos = new THREE.Vector3(0, mp.y - 0.08, mp.z + 0.06);
   const frame = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.08, 0.025, 3, 0.012), plastic);
   frame.position.copy(mirrorPos);
   g.add(frame);
-  const mirrorMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.065), new THREE.MeshBasicMaterial({ map: target.texture, toneMapped: false }));
+  const mirrorMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.065), new THREE.MeshBasicMaterial({ map: target.texture }));
   mirrorMesh.position.copy(mirrorPos).add(new THREE.Vector3(0, 0, 0.0135));
   mirrorMesh.scale.x = -1; // image miroir
   g.add(mirrorMesh);

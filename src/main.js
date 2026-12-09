@@ -12,6 +12,12 @@ import { loadSave, writeSave, resetSave } from './save.js';
 import { Input } from './input.js';
 import { CarAudio } from './audio.js';
 import { UI } from './ui.js';
+import { createSky, GrassField, skyEnvironment } from './scenery.js';
+import { Effects } from './effects.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 const CAMERAS = ['Poursuite', 'Poursuite (loin)', 'Capot', 'Intérieur', 'Orbite'];
 const FIXED = 1 / 120;
@@ -38,7 +44,7 @@ class Game {
     // ---- Rendu
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = 0.9;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     document.getElementById('game').appendChild(renderer.domElement);
     this.renderer = renderer;
@@ -52,12 +58,7 @@ class Game {
 
     // ---- Ressources (textures, HDR, modèles 3D)
     this.assets = await loadAssets(renderer, progress);
-    if (this.assets.envEquirect) {
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      this.scene.environment = pmrem.fromEquirectangular(this.assets.envEquirect).texture;
-      this.scene.environmentIntensity = 0.9;
-      pmrem.dispose();
-    }
+    this.scene.environment = skyEnvironment(renderer, this.sunDir);
     progress('Modèles importés…');
     this.imported = {};
     const stored = await loadAllModels();
@@ -84,6 +85,10 @@ class Game {
     const w = buildWorld(this.scene, world, this.mats.ground, this.assets);
     this.trees = w.trees;
     this.setupStars(w.stars);
+    this.grass = new GrassField(this.scene, w.isGrass);
+    this.effects = new Effects(this.scene);
+    this.setupComposer();
+    this.applyQuality();
 
     // ---- Quêtes / UI
     this.quests = new QuestManager(this.save, (q) => this.onQuestDone(q));
@@ -129,56 +134,53 @@ class Game {
 
   // ---------------- Ciel & lumières ----------------
   setupSky() {
-    const top = new THREE.Color('#2f7fd6');
-    const horizon = new THREE.Color('#cfe6f7');
-    const geo = new THREE.SphereGeometry(4000, 32, 16);
-    const mat = new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-      uniforms: { top: { value: top }, horizon: { value: horizon }, sunDir: { value: new THREE.Vector3(0.4, 0.75, 0.3).normalize() } },
-      vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*p; }`,
-      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; varying vec3 vDir;
-        void main(){ float h = max(vDir.y, 0.0); vec3 c = mix(horizon, top, pow(h, 0.6));
-        if (vDir.y < 0.0) c = horizon*0.95;
-        float s = max(dot(normalize(vDir), sunDir), 0.0); c += vec3(1.0,0.9,0.7)*pow(s, 400.0)*2.0 + vec3(1.0,0.8,0.5)*pow(s,8.0)*0.15;
-        gl_FragColor = vec4(c,1.0); }`,
-    });
-    this.sky = new THREE.Mesh(geo, mat);
-    this.sky.frustumCulled = false;
+    this.sunDir = new THREE.Vector3(0.45, 0.62, 0.35).normalize();
+    this.sky = createSky(this.sunDir);
     this.scene.add(this.sky);
-    this.scene.fog = new THREE.Fog(horizon, 350, 2200);
-    // environnement pour les reflets de carrosserie
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const envScene = new THREE.Scene();
-    envScene.add(new THREE.Mesh(geo, mat));
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#6d7175' }));
-    ground.position.y = -50;
-    envScene.add(ground);
-    this.scene.environment = pmrem.fromScene(envScene, 0.02).texture;
+    this.scene.fog = new THREE.Fog('#c3d5e6', 700, 4200);
   }
 
   setupLights() {
-    const hemi = new THREE.HemisphereLight('#cfe8ff', '#56703f', 1.1);
+    const hemi = new THREE.HemisphereLight('#cfe3ff', '#5d6b45', 0.55);
     this.scene.add(hemi);
-    const sun = new THREE.DirectionalLight('#fff3df', 2.6);
+    const sun = new THREE.DirectionalLight('#fff1dc', 3.0);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    const S = 90;
-    Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 10, far: 600 });
-    sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.04;
+    sun.shadow.mapSize.set(4096, 4096);
+    const S = 85;
+    Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 10, far: 700 });
+    sun.shadow.bias = -0.00025;
+    sun.shadow.normalBias = 0.035;
     this.scene.add(sun);
     this.scene.add(sun.target);
     this.sun = sun;
-    this.sunDir = new THREE.Vector3(0.4, 0.75, 0.3).normalize();
+  }
+
+  setupComposer() {
+    const r = this.renderer;
+    const size = r.getDrawingBufferSize(new THREE.Vector2());
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+    const comp = new EffectComposer(r, rt);
+    comp.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.28, 0.5, 0.92);
+    comp.addPass(this.bloom);
+    comp.addPass(new OutputPass());
+    this.composer = comp;
   }
 
   applyQuality() {
     const high = this.save.settings.quality !== 'low';
-    this.renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio, 2) : 1);
+    this.high = high;
+    this.renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio, 1.5) : 1);
     this.renderer.shadowMap.enabled = high;
-    if (this.sun) this.sun.castShadow = high;
+    if (this.sun) {
+      this.sun.castShadow = high;
+      if (this.sun.shadow.map) {
+        this.sun.shadow.map.dispose();
+        this.sun.shadow.map = null;
+      }
+      this.sun.shadow.mapSize.set(high ? 4096 : 1024, high ? 4096 : 1024);
+    }
+    if (this.grass) this.grass.mesh.visible = high;
     this.scene.traverse((o) => {
       if (o.material) {
         const ms = Array.isArray(o.material) ? o.material : [o.material];
@@ -194,6 +196,10 @@ class Game {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    if (this.composer) {
+      this.composer.setPixelRatio(this.renderer.getPixelRatio());
+      this.composer.setSize(w, h);
+    }
   }
 
   // ---------------- Étoiles ----------------
@@ -639,7 +645,7 @@ class Game {
       g.updateMatrixWorld(true);
       const pos = local.clone().applyMatrix4(this.model.visual.root.matrixWorld);
       cam.position.copy(pos);
-      const fwd = new THREE.Vector3(0, mode === 2 ? -0.06 : -0.1, -1).applyQuaternion(g.quaternion);
+      const fwd = new THREE.Vector3(0, mode === 2 ? -0.06 : -0.13, -1).applyQuaternion(g.quaternion);
       const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(g.quaternion);
       cam.up.copy(upv);
       cam.lookAt(pos.clone().add(fwd));
@@ -757,7 +763,8 @@ class Game {
   }
 
   render() {
-    this.renderer.render(this.scene, this.camera);
+    if (this.high && this.composer) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
   }
 
   // ---------------- Boucle ----------------
@@ -847,6 +854,8 @@ class Game {
     this.ui.drawSpeedo(this.car);
     this.ui.drawMinimap(this.car.body.position.x, this.car.body.position.z, this.camHeading);
     this.ui.update(dt, { zone: this.zone.name, drift: this.drift, air: this.air.on ? this.air.time : 0 });
+    this.grass.update(this.car.body.position.x, this.car.body.position.z, dt);
+    if (!this.paused) this.effects.update(dt, this.car, skid, this.model.visual);
     this.updateCockpit();
     this.render();
     I.endFrame();

@@ -1,13 +1,11 @@
 // Ressources embarquées dans le bundle (fonctionne en double-cliquant index.html, sans serveur).
 import * as THREE from 'three';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { parseGLB } from './carglb.js';
 import grassJpg from '../assets/grass.jpg';
 import grassNmJpg from '../assets/grass_nm.jpg';
 import carbonJpg from '../assets/carbon.jpg';
 import carbonNmJpg from '../assets/carbon_nm.jpg';
 import aoPng from '../assets/car_ao.png';
-import envHdr from '../assets/env.hdr';
 import f458Glb from '../assets/ferrari458.glb';
 
 function blobUrl(bytes, type) {
@@ -34,10 +32,6 @@ export async function loadAssets(renderer, progress = () => {}) {
     loadTex(aoPng, 'image/png'),
   ]);
   if (A.ao) A.ao.wrapS = A.ao.wrapT = THREE.ClampToEdgeWrapping;
-  progress('Éclairage HDR…');
-  A.envEquirect = await new Promise((resolve) => {
-    new RGBELoader().load(blobUrl(envHdr, 'application/octet-stream'), (t) => resolve(t), undefined, () => resolve(null));
-  });
   progress('Modèles 3D…');
   try {
     A.f458 = await parseGLB(f458Glb);
