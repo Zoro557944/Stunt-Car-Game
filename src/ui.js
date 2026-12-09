@@ -267,7 +267,7 @@ export class UI {
     const nd = daily.filter((q) => qm.dailyDone(q)).length;
     const chip = document.getElementById('dchip');
     if (chip) chip.textContent = `📅 ${nd}/${daily.length}`;
-    if (this.el.qhud.offsetParent === null) return; // masqué (écran tactile)
+    if (getComputedStyle(this.el.qhud).display === 'none') return; // masqué (écran tactile)
     const left = daily.filter((q) => !qm.dailyDone(q)).slice(0, 3);
     const dailyHtml = left
       .map((q) => {

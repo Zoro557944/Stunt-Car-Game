@@ -16,7 +16,12 @@
   #camname.show { opacity: 1; }
   #minimap { top: 12px; right: 12px; width: 200px; height: 200px; }
   #speedo { bottom: 10px; right: 10px; width: 210px; height: 210px; }
-  #qhud { top: 86px; left: 12px; width: 270px; }
+  #qhud { top: 136px; left: 12px; width: 270px; }
+  /* boutons rapides en haut à gauche : retourner la voiture + caméra */
+  #quick { position: fixed; top: 82px; left: 12px; z-index: 6; display: flex; gap: 8px; }
+  .qb { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); background: rgba(10,14,22,.7); color: #fff; font-size: 24px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent; }
+  .qb:hover { background: rgba(255,176,0,.55); }
+  .qb:active { transform: scale(.92); }
   .qh-title { font-weight: 800; font-size: 13px; letter-spacing: 1px; opacity: .85; margin-bottom: 6px; text-shadow: 0 1px 3px #000; }
   .qh-title small { opacity: .6; }
   .qh.daily { border-left-color: #4fc3ff; }
@@ -108,7 +113,7 @@
   /* Tactile : disposition en zones séparées (rien ne se superpose)
      haut-gauche : argent | haut-centre : menus | haut-droite : minicarte
      bas-gauche : direction | bas-centre : compteur | bas-droite : pédales, nitro, frein à main */
-  #touch, .tonly, #dchip { display: none; }
+  #touch, #dchip { display: none; }
   html.touch { --big: clamp(56px, 21vh, 84px); --sm: clamp(42px, 14vh, 60px); --gap: clamp(8px, 2.2vh, 14px); --pad: max(10px, env(safe-area-inset-left)); --padr: max(10px, env(safe-area-inset-right)); }
   html.touch #touch { display: block; }
   html.touch #qhud { display: none; }
@@ -120,7 +125,8 @@
   html.touch #topbtns { top: 8px; bottom: auto; left: 50%; transform: translateX(-50%); flex-direction: row; gap: 6px; }
   html.touch #topbtns .btn { width: clamp(38px, 12vh, 46px); height: clamp(38px, 12vh, 46px); padding: 0; border-radius: 50%; font-size: 18px; display: flex; align-items: center; justify-content: center; }
   html.touch #topbtns .lbl { display: none; }
-  html.touch .tonly { display: flex; }
+  html.touch #quick { top: calc(34px + clamp(22px, 7vh, 32px) + 22px); left: var(--pad); gap: 6px; }
+  html.touch .qb { width: clamp(38px, 12vh, 46px); height: clamp(38px, 12vh, 46px); font-size: 20px; }
   html.touch #camname { top: calc(14px + clamp(38px, 12vh, 46px)); }
   html.touch #toasts { top: calc(14px + clamp(38px, 12vh, 46px)); right: auto; left: 50%; transform: translateX(-50%); width: min(300px, 46vw); }
   html.touch #toasts .toast { padding: 5px 10px; font-size: 12px; }
@@ -161,13 +167,15 @@
 <div id="airtime" class="hud"></div>
 <div id="toasts" class="hud"></div>
 <div id="dchip" class="hud"></div>
+<div id="quick">
+  <button class="qb" id="t-reset" title="Retourner / replacer la voiture (R)">↺</button>
+  <button class="qb" id="t-cam" title="Changer de caméra (C)">🎥</button>
+</div>
 <div id="topbtns">
   <button class="btn ghost" data-open="garage" title="Garage">🚗<span class="lbl"> Garage (G)</span></button>
   <button class="btn ghost" data-open="quests" title="Quêtes">📜<span class="lbl"> Quêtes (J)</span></button>
   <button class="btn ghost" data-open="map" title="Carte">🗺️<span class="lbl"> Carte (M)</span></button>
   <button class="btn ghost" data-open="options" title="Options">⚙️</button>
-  <button class="btn ghost tonly" id="t-cam" title="Caméra">🎥</button>
-  <button class="btn ghost tonly" id="t-reset" title="Replacer la voiture">↺</button>
 </div>
 
 <div id="menu">
@@ -204,7 +212,7 @@
   ['t-cam', 'KeyC', 't-reset', 'KeyR'].forEach(function (v, i, a) {
     if (i % 2) return;
     var el = document.getElementById(v);
-    var fire = function (e) { e.preventDefault(); e.stopPropagation(); window.game && window.game.input.pressed.add(a[i + 1]); };
+    var fire = function (e) { e.preventDefault(); e.stopPropagation(); el.blur(); window.game && window.game.input.pressed.add(a[i + 1]); };
     el.addEventListener('touchstart', fire, { passive: false });
     el.addEventListener('click', fire);
   });
