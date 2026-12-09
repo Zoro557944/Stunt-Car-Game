@@ -220,39 +220,64 @@ class Game {
     this.composer = comp;
   }
 
-  // Qualité graphique : 'high' (ordinateur), 'medium', 'low' (téléphone, choisie automatiquement au 1er lancement)
+  // Qualité graphique (3 niveaux) :
+  //  - 'low'    = ancienne qualité moyenne (ombres, herbe 3D, tout le décor, physique 120 Hz)
+  //  - 'medium' = ancienne qualité haute (+ ombres fines 4096, effet de lumière « bloom »)
+  //  - 'high'   = qualité maximale : image plus nette (jusqu'à 2x la résolution), ombres encore plus fines
+  //               autour de la voiture, herbe plus dense et plus loin, textures filtrées au maximum,
+  //               brume repoussée, physique à 120 Hz
   applyQuality() {
     const q = ['high', 'medium', 'low'].includes(this.save.settings.quality) ? this.save.settings.quality : 'high';
     this.quality = q;
-    this.high = q === 'high';
+    const Q = {
+      low: { pr: 1.25, shadow: 1024, S: 85, bloom: false, grassN: 7000, grassR: 48, fogNear: 700, fogFar: 4200, far: 5000, trees: 900, aniso: 8 },
+      medium: { pr: 1.5, shadow: 4096, S: 85, bloom: true, grassN: 7000, grassR: 48, fogNear: 700, fogFar: 4200, far: 5000, trees: Infinity, aniso: 8 },
+      high: { pr: 2, shadow: 4096, S: 60, bloom: true, grassN: 18000, grassR: 70, fogNear: 900, fogFar: 5200, far: 6000, trees: Infinity, aniso: 16 },
+    }[q];
+    this.Q = Q;
+    this.high = Q.bloom; // rendu avec post-traitement (bloom)
     const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 1.5) : q === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, IS_TOUCH ? 0.85 : 1));
-    const shadows = q !== 'low';
-    this.renderer.shadowMap.enabled = shadows;
+    this.renderer.setPixelRatio(Math.min(dpr, Q.pr));
+    this.renderer.shadowMap.enabled = true;
     if (this.sun) {
-      this.sun.castShadow = shadows;
+      this.sun.castShadow = true;
       if (this.sun.shadow.map) {
         this.sun.shadow.map.dispose();
         this.sun.shadow.map = null;
       }
-      const sz = q === 'high' ? 4096 : 1024;
-      this.sun.shadow.mapSize.set(sz, sz);
+      this.sun.shadow.mapSize.set(Q.shadow, Q.shadow);
+      const c = this.sun.shadow.camera;
+      Object.assign(c, { left: -Q.S, right: Q.S, top: Q.S, bottom: -Q.S });
+      c.updateProjectionMatrix();
     }
-    // distance d'affichage réduite en basse qualité (moins d'objets à dessiner)
-    this.camera.far = q === 'low' ? 1600 : 5000;
+    this.camera.far = Q.far;
     this.camera.updateProjectionMatrix();
     if (this.scene.fog) {
-      this.scene.fog.near = q === 'low' ? 250 : 700;
-      this.scene.fog.far = q === 'low' ? 1500 : 4200;
+      this.scene.fog.near = Q.fogNear;
+      this.scene.fog.far = Q.fogFar;
     }
-    // physique : 60 Hz sur les appareils lents (au lieu de 120 Hz)
-    this.fixed = q === 'low' ? 1 / 60 : 1 / 120;
-    this.maxSteps = q === 'low' ? 4 : 8;
-    if (this.grass) this.grass.mesh.visible = q !== 'low';
+    // physique à 120 Hz à tous les niveaux (elle est devenue légère)
+    this.fixed = 1 / 120;
+    this.maxSteps = 8;
+    if (this.grass) {
+      this.grass.mesh.visible = true;
+      this.grass.setDensity(Q.grassN, Q.grassR);
+    }
+    // filtrage des textures (sol, routes, façades vues en biais)
+    const maxAniso = Math.min(Q.aniso, this.renderer.capabilities.getMaxAnisotropy());
     this.scene.traverse((o) => {
       if (o.material) {
         const ms = Array.isArray(o.material) ? o.material : [o.material];
-        ms.forEach((m) => (m.needsUpdate = true));
+        ms.forEach((mt) => {
+          for (const k of ['map', 'normalMap', 'roughnessMap']) {
+            const t = mt[k];
+            if (t && t.anisotropy !== maxAniso) {
+              t.anisotropy = maxAniso;
+              t.needsUpdate = true;
+            }
+          }
+          mt.needsUpdate = true;
+        });
       }
     });
     this.resize();
@@ -1084,8 +1109,8 @@ class Game {
     if (this.treeTimer <= 0) {
       this.treeTimer = 0.5;
       const bp = this.car.body.position;
-      cullTrees(bp.x, bp.z, this.quality === 'low' ? 420 : this.quality === 'medium' ? 900 : Infinity);
-      const sr = this.quality === 'low' ? 350 : 1e9;
+      cullTrees(bp.x, bp.z, this.Q ? this.Q.trees : Infinity);
+      const sr = 1e9;
       for (const st of this.stars) st.mesh.visible = !st.found && Math.hypot(st.x - bp.x, st.z - bp.z) < sr;
     }
     if (this.grass.mesh.visible) this.grass.update(this.car.body.position.x, this.car.body.position.z, dt);

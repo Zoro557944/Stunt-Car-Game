@@ -597,13 +597,24 @@ export class GrassField {
     };
     this.N = 7000;
     this.R = 48;
-    this.mesh = new THREE.InstancedMesh(geo, mat, this.N);
+    this.cap = 20000; // capacité maximale (qualité haute)
+    this.mesh = new THREE.InstancedMesh(geo, mat, this.cap);
+    this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
     this.center = new THREE.Vector2(1e9, 1e9);
     scene.add(this.mesh);
     this.m4 = new THREE.Matrix4();
   }
+  // densité / rayon de l'herbe selon la qualité graphique
+  setDensity(n, r) {
+    const N = Math.min(this.cap, n);
+    if (N === this.N && r === this.R) return;
+    this.N = N;
+    this.R = r;
+    this.center.set(1e9, 1e9); // recalcul au prochain update
+  }
+
   update(px, pz, dt) {
     if (this.time) this.time.value += dt;
     const cell = 12;
@@ -630,7 +641,7 @@ export class GrassField {
         if ((x - cx) ** 2 + (z - cz) ** 2 > this.R * this.R) continue;
         if (!this.isGrass(x, z)) continue;
         const dist = Math.hypot(x - px, z - pz);
-        const s = (0.35 + hash2(gx * 3.1, gz * 1.7) * 0.45) * THREE.MathUtils.smoothstep(this.R - dist, 0, 22);
+        const s = (0.35 + hash2(gx * 3.1, gz * 1.7) * 0.45) * THREE.MathUtils.smoothstep(this.R - dist, 0, this.R * 0.45);
         if (s < 0.05) continue;
         q.setFromAxisAngle(up, hash2(gx, gz * 5.1) * Math.PI);
         sc.set(s * 1.2, s, s * 1.2);
