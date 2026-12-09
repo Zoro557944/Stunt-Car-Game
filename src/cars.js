@@ -1,34 +1,55 @@
-// Liste des voitures. Les marques et modèles sont renommés (parodies) : les silhouettes, dimensions
-// et performances reprennent celles des vraies supercars.
-// Dimensions en mètres : len (longueur), wid (largeur), hgt (hauteur), wb (empattement).
+// Liste des voitures : vrais modèles 3D (voir README pour les auteurs et licences CC-BY).
+// Marques et noms modifiés ; dimensions, empattement, voies et performances reprises des vraies voitures.
 // hp = puissance (ch), mass = kg, top = vitesse max (km/h), grip = adhérence, drive = 'AWD' | 'RWD'
-// style = forme de base de la carrosserie, model = modèle 3D réaliste embarqué (glb) si disponible.
+// len/wid/hgt = dimensions du modèle (m), wb = empattement, track = demi-voie, cz = centre de la caisse
+// model: 'real' = modèle chargé à la demande (dist/cars/<id>.js), 'f458' = ancien modèle (exemple three.js), chargé de la même façon.
+// paint = matériau(x) de carrosserie repeignable (null : livrée d'origine non modifiable).
 export const CARS = [
-  { id: 'c8', brand: 'Chevalier', name: 'Corsa C8 Stingray', real: 'Chevrolet Corvette C8', price: 0, hp: 495, mass: 1530, top: 312, grip: 1.0, drive: 'RWD', style: 'mid', color: '#c8102e', len: 4.63, wid: 1.93, hgt: 1.23, wb: 2.72, wing: 1, lights: 'blade', tail: 'quadline', intake: 'big', logo: 'flag' },
-  { id: 'gtr', hoodVents: true, brand: 'Nisaru', name: 'GT-X Nismo', real: 'Nissan GT-R Nismo', price: 15000, hp: 600, mass: 1720, top: 315, grip: 1.08, drive: 'AWD', style: 'gt', color: '#e9eaec', len: 4.71, wid: 1.9, hgt: 1.37, wb: 2.78, wing: 2, lights: 'boomerang', tail: 'rings', intake: 'none', logo: 'ring', grille: 'vmotion' },
-  { id: 'viper', hoodVents: true, brand: 'Dodgeur', name: 'Vypra ACR', real: 'Dodge Viper ACR', price: 25000, hp: 645, mass: 1530, top: 285, grip: 1.12, drive: 'RWD', style: 'longhood', color: '#1f4fd1', len: 4.46, wid: 1.94, hgt: 1.25, wb: 2.51, wing: 3, lights: 'snake', tail: 'line', intake: 'vents', logo: 'snake', stripes: true },
-  { id: 'z06', hoodVents: true, brand: 'Chevalier', name: 'Corsa Z06', real: 'Chevrolet Corvette Z06', price: 32000, hp: 670, mass: 1560, top: 312, grip: 1.08, drive: 'RWD', style: 'mid', color: '#f2c200', len: 4.68, wid: 1.98, hgt: 1.22, wb: 2.72, wing: 2, lights: 'blade', tail: 'quadline', intake: 'big', logo: 'flag' },
-  { id: 'gt3rs', hoodVents: true, brand: 'Pfalzer', name: '9X1 GT3 RS', real: 'Porsche 911 GT3 RS', price: 40000, hp: 525, mass: 1450, top: 296, grip: 1.2, drive: 'RWD', style: 'round', color: '#9bd33b', len: 4.57, wid: 1.9, hgt: 1.32, wb: 2.46, wing: 4, lights: 'round', tail: 'bar', intake: 'none', logo: 'crest' },
-  { id: 'vantage', brand: 'Ashton Marlin', name: 'Vanguard', real: 'Aston Martin Vantage', price: 45000, hp: 665, mass: 1600, top: 325, grip: 1.02, drive: 'RWD', style: 'gt', color: '#0f5a3c', len: 4.47, wid: 1.94, hgt: 1.27, wb: 2.7, wing: 1, lights: 'oval', tail: 'line', intake: 'none', logo: 'wings', grille: 'big' },
-  { id: 'r8', brand: 'Audax', name: 'R-8 V10 Performance', real: 'Audi R8', price: 55000, hp: 620, mass: 1590, top: 331, grip: 1.1, drive: 'AWD', style: 'mid', color: '#9aa0a8', len: 4.43, wid: 1.94, hgt: 1.24, wb: 2.65, wing: 0, lights: 'blade', tail: 'line', intake: 'blade', logo: 'rings4', grille: 'hex' },
-  { id: 'mc20', brand: 'Maserotti', name: 'MC-20', real: 'Maserati MC20', price: 65000, hp: 630, mass: 1500, top: 325, grip: 1.05, drive: 'RWD', style: 'mid', color: '#1a2a6c', len: 4.67, wid: 1.97, hgt: 1.22, wb: 2.7, wing: 0, lights: 'blade', tail: 'boomerang', intake: 'small', logo: 'trident', grille: 'oval' },
-  { id: 'huracan', brand: 'Lanzarotti', name: 'Uragano EVO', real: 'Lamborghini Huracán EVO', price: 75000, hp: 640, mass: 1420, top: 325, grip: 1.12, drive: 'AWD', style: 'wedge', color: '#ff8a00', len: 4.52, wid: 1.93, hgt: 1.17, wb: 2.62, wing: 1, lights: 'Y', tail: 'Y', intake: 'big', logo: 'bull' },
-  { id: 'huracansto', hoodVents: true, brand: 'Lanzarotti', name: 'Uragano STO', real: 'Lamborghini Huracán STO', price: 90000, hp: 640, mass: 1340, top: 310, grip: 1.22, drive: 'RWD', style: 'wedge', color: '#38b6ff', len: 4.55, wid: 1.95, hgt: 1.22, wb: 2.62, wing: 3, fin: true, scoop: true, lights: 'Y', tail: 'Y', intake: 'big', logo: 'bull', stripes: true },
-  { id: 'amggt', hoodVents: true, brand: 'Mercator', name: 'AMX GT Black Edition', real: 'Mercedes-AMG GT Black Series', price: 100000, hp: 730, mass: 1520, top: 325, grip: 1.18, drive: 'RWD', style: 'longhood', color: '#ff6f00', len: 4.55, wid: 2.0, hgt: 1.29, wb: 2.63, wing: 4, lights: 'blade', tail: 'line', intake: 'vents', logo: 'star', grille: 'vertical' },
-  { id: 'f458', brand: 'Ferrano', name: '4.5 Italia', real: 'Ferrari 458 Italia', price: 85000, hp: 570, mass: 1380, top: 325, grip: 1.12, drive: 'RWD', style: 'mid', color: '#c40018', len: 4.53, wid: 1.94, hgt: 1.21, wb: 2.65, wing: 0, model: 'f458', logo: 'horse' },
-  { id: '488', brand: 'Ferrano', name: '4.8 Pista', real: 'Ferrari 488 Pista', price: 115000, hp: 720, mass: 1380, top: 340, grip: 1.15, drive: 'RWD', style: 'mid', color: '#e8e8e8', len: 4.6, wid: 1.98, hgt: 1.21, wb: 2.65, wing: 1, model: 'f458', stripes: true, logo: 'horse' },
-  { id: '720s', brand: 'McLane', name: '7.2S', real: 'McLaren 720S', price: 130000, hp: 720, mass: 1420, top: 341, grip: 1.15, drive: 'RWD', style: 'bubble', color: '#ff7b1c', len: 4.54, wid: 1.93, hgt: 1.2, wb: 2.67, wing: 1, lights: 'socket', tail: 'slim', intake: 'big', logo: 'swoosh' },
-  { id: 'fordgt', brand: 'Fjord', name: 'GT', real: 'Ford GT', price: 145000, hp: 660, mass: 1385, top: 348, grip: 1.15, drive: 'RWD', style: 'hyper', color: '#2058c8', len: 4.76, wid: 2.0, hgt: 1.11, wb: 2.71, wing: 2, lights: 'blade', tail: 'rings', intake: 'flying', logo: 'oval', stripes: true },
-  { id: 'sf90', brand: 'Ferrano', name: 'SF-X Stradale', real: 'Ferrari SF90 Stradale', price: 180000, hp: 1000, mass: 1570, top: 340, grip: 1.2, drive: 'AWD', style: 'mid', color: '#d10a1e', len: 4.71, wid: 1.97, hgt: 1.19, wb: 2.65, wing: 1, lights: 'blade', tail: 'slim', intake: 'big', logo: 'horse' },
-  { id: 'svj', brand: 'Lanzarotti', name: 'Avventura SVJ', real: 'Lamborghini Aventador SVJ', price: 220000, hp: 770, mass: 1525, top: 350, grip: 1.2, drive: 'AWD', style: 'wedge', color: '#8bdc00', len: 4.94, wid: 2.1, hgt: 1.14, wb: 2.7, wing: 3, scoop: true, lights: 'Y', tail: 'Y', intake: 'huge', logo: 'bull' },
-  { id: 'revuelto', brand: 'Lanzarotti', name: 'Rivolta', real: 'Lamborghini Revuelto', price: 260000, hp: 1015, mass: 1772, top: 350, grip: 1.2, drive: 'AWD', style: 'wedge', color: '#ffd200', len: 4.95, wid: 2.03, hgt: 1.16, wb: 2.78, wing: 1, lights: 'Y', tail: 'Y', intake: 'huge', logo: 'bull' },
-  { id: 'senna', hoodVents: true, brand: 'McLane', name: 'Senza GTR', real: 'McLaren Senna', price: 290000, hp: 800, mass: 1200, top: 335, grip: 1.3, drive: 'RWD', style: 'bubble', color: '#f0f0f0', len: 4.74, wid: 1.96, hgt: 1.23, wb: 2.67, wing: 5, lights: 'socket', tail: 'slim', intake: 'huge', logo: 'swoosh' },
-  { id: '918', brand: 'Pfalzer', name: '9.18 Spyder', real: 'Porsche 918 Spyder', price: 320000, hp: 887, mass: 1675, top: 345, grip: 1.22, drive: 'AWD', style: 'round', color: '#c9ccd2', len: 4.64, wid: 1.94, hgt: 1.17, wb: 2.73, wing: 1, lights: 'round', tail: 'bar', intake: 'small', logo: 'crest' },
-  { id: 'laferrari', brand: 'Ferrano', name: 'LaFerrano', real: 'LaFerrari', price: 380000, hp: 963, mass: 1480, top: 350, grip: 1.22, drive: 'RWD', style: 'hyper', color: '#b0000f', len: 4.7, wid: 1.99, hgt: 1.12, wb: 2.65, wing: 1, lights: 'blade', tail: 'rings', intake: 'big', logo: 'horse' },
-  { id: 'huayra', brand: 'Paganelli', name: 'Huayna BC', real: 'Pagani Huayra BC', price: 450000, hp: 790, mass: 1220, top: 370, grip: 1.25, drive: 'RWD', style: 'bubble', color: '#2c3540', len: 4.61, wid: 2.04, hgt: 1.17, wb: 2.8, wing: 3, lights: 'round', tail: 'rings', intake: 'big', logo: 'oval', carbon: true },
-  { id: 'nevera', brand: 'Rimar', name: 'Nevara', real: 'Rimac Nevera', price: 520000, hp: 1914, mass: 2150, top: 412, grip: 1.25, drive: 'AWD', style: 'hyper', color: '#3a6ea5', len: 4.75, wid: 1.99, hgt: 1.21, wb: 2.75, wing: 0, lights: 'blade', tail: 'bar', intake: 'small', logo: 'oval', electric: true },
-  { id: 'jesko', brand: 'Kronigsberg', name: 'Jeskor Absolut', real: 'Koenigsegg Jesko', price: 600000, hp: 1600, mass: 1420, top: 420, grip: 1.28, drive: 'RWD', style: 'bubble', color: '#e9e9e9', len: 4.61, wid: 2.03, hgt: 1.21, wb: 2.7, wing: 5, lights: 'socket', tail: 'rings', intake: 'big', logo: 'crest', carbon: true },
-  { id: 'chiron', brand: 'Bugani', name: 'Chiaro Super Sport', real: 'Bugatti Chiron Super Sport', price: 750000, hp: 1600, mass: 1995, top: 440, grip: 1.25, drive: 'AWD', style: 'chiron', color: '#16233f', color2: '#0b0d12', len: 4.54, wid: 2.04, hgt: 1.21, wb: 2.71, wing: 1, lights: 'quad', tail: 'line', intake: 'cline', logo: 'oval', grille: 'horseshoe' },
+  { id: 'cayman', brand: 'Pfalzer', name: 'Kayman S', real: 'Porsche Cayman S (981)', price: 0, hp: 325, mass: 1350, top: 283, grip: 1.05, drive: 'RWD', color: '#141416', len: 4.38, wid: 1.98, hgt: 1.3, wb: 2.473, track: 0.757, cz: -0.048, model: 'real', paint: /^Cphong3SG1$/ },
+  { id: 'c8', brand: 'Chevalier', name: 'Corsa C8 Cabriolet', real: 'Chevrolet Corvette C8 Stingray Convertible', price: 9000, hp: 495, mass: 1620, top: 312, grip: 1.02, drive: 'RWD', color: '#ff6a00', len: 4.63, wid: 2.15, hgt: 1.19, wb: 2.72, track: 0.812, cz: -0.083, model: 'real', paint: /Convertible_Paint$/ },
+  { id: 'r8', brand: 'Audax', name: 'R-8 V10', real: 'Audi R8 V10', price: 16000, hp: 525, mass: 1620, top: 316, grip: 1.06, drive: 'AWD', color: '#e8e8ea', len: 4.43, wid: 2.02, hgt: 1.22, wb: 2.601, track: 0.767, cz: -0.088, model: 'real', paint: null },
+  { id: 'mcstradale', brand: 'Maserotti', name: 'GranTurismo MC', real: 'Maserati GranTurismo MC Stradale', price: 22000, hp: 460, mass: 1670, top: 303, grip: 1.02, drive: 'RWD', color: '#f2f2f2', len: 4.93, wid: 2.1, hgt: 1.39, wb: 2.953, track: 0.802, cz: 0.081, model: 'real', paint: null },
+  { id: 'gtr', brand: 'Nisaru', name: 'GT-X R35 Aimgain', real: 'Nissan GT-R R35 (kit Aimgain)', price: 30000, hp: 600, mass: 1740, top: 315, grip: 1.12, drive: 'AWD', color: '#1b1b1e', len: 4.71, wid: 2.02, hgt: 1.31, wb: 2.625, track: 0.832, cz: 0.007, model: 'real', paint: /PaintTNR/ },
+  { id: 'vantage', brand: 'Ashton Marlin', name: 'Vanguard Roadster', real: 'Aston Martin Vantage Roadster', price: 36000, hp: 503, mass: 1628, top: 306, grip: 1.04, drive: 'RWD', color: '#9aa0a8', len: 4.47, wid: 2.13, hgt: 1.27, wb: 2.68, track: 0.817, cz: -0.042, model: 'real', paint: /^OEMPaint$/ },
+  { id: 'f50', brand: 'Ferrano', name: 'F-50', real: 'Ferrari F50', price: 45000, hp: 520, mass: 1230, top: 325, grip: 1.08, drive: 'RWD', color: '#c40018', len: 4.48, wid: 2.29, hgt: 1.1, wb: 2.569, track: 0.793, cz: -0.093, model: 'real', paint: /Paint_Material$/ },
+  { id: 'f458', brand: 'Ferrano', name: '4.5 Italia', real: 'Ferrari 458 Italia', price: 55000, hp: 570, mass: 1380, top: 325, grip: 1.12, drive: 'RWD', color: '#c40018', len: 4.53, wid: 1.94, hgt: 1.21, wb: 2.65, model: 'f458' },
+  { id: 'p911', brand: 'Pfalzer', name: '9X1 Turbo S', real: 'Porsche 911 Turbo S (992)', price: 65000, hp: 650, mass: 1640, top: 330, grip: 1.16, drive: 'AWD', color: '#b8b49a', len: 4.52, wid: 2.02, hgt: 1.31, wb: 2.444, track: 0.779, cz: 0.027, model: 'real', paint: /^body_main$/ },
+  { id: 'huracan', brand: 'Lanzarotti', name: 'Uragano LB Silhouette', real: 'Lamborghini Huracán GT LB-Silhouette', price: 75000, hp: 640, mass: 1380, top: 325, grip: 1.15, drive: 'AWD', color: '#f0f0f0', len: 4.55, wid: 2.17, hgt: 1.09, wb: 2.552, track: 0.834, cz: -0.141, model: 'real', paint: /PaintB_Material$/ },
+  { id: 'f488', brand: 'Ferrano', name: '4.8 GTB', real: 'Ferrari 488 GTB', price: 90000, hp: 670, mass: 1475, top: 330, grip: 1.13, drive: 'RWD', color: '#c40018', len: 4.57, wid: 2.25, hgt: 1.23, wb: 2.635, track: 0.819, cz: -0.178, model: 'real', paint: /^Main_Paint$/ },
+  { id: 'm720s', brand: 'McLane', name: '7.2S', real: 'McLaren 720S', price: 110000, hp: 720, mass: 1419, top: 341, grip: 1.15, drive: 'RWD', color: '#ff7b1c', len: 4.54, wid: 2.15, hgt: 1.23, wb: 2.669, track: 0.796, cz: -0.126, model: 'real', paint: /SPaint_Material/, eye: [-0.36, 0.98, 0.05] },
+  { id: 'carreragt', brand: 'Pfalzer', name: 'Carrera GTX', real: 'Porsche Carrera GT', price: 125000, hp: 612, mass: 1380, top: 330, grip: 1.12, drive: 'RWD', color: '#1a1a1c', len: 4.61, wid: 2, hgt: 1.16, wb: 2.706, track: 0.782, cz: -0.064, model: 'real', paint: /^C1_Paint$/ },
+  { id: 'f8', brand: 'Ferrano', name: 'F-8 Tributo', real: 'Ferrari F8 Tributo', price: 150000, hp: 720, mass: 1435, top: 340, grip: 1.16, drive: 'RWD', color: '#c40018', len: 4.61, wid: 2.26, hgt: 1.2, wb: 2.676, track: 0.822, cz: -0.172, model: 'real', paint: /Paint_Material$/ },
+  { id: 'aventador', brand: 'Lanzarotti', name: 'Avventura SVJ Roadster', real: 'Lamborghini Aventador SVJ Roadster', price: 210000, hp: 770, mass: 1575, top: 350, grip: 1.2, drive: 'AWD', color: '#3a3d42', len: 4.94, wid: 2.27, hgt: 1.11, wb: 2.701, track: 0.84, cz: -0.111, model: 'real', paint: /MAIN_PINT/ },
+  { id: 'p918', brand: 'Pfalzer', name: '9.18 Spyder', real: 'Porsche 918 Spyder', price: 270000, hp: 887, mass: 1675, top: 345, grip: 1.22, drive: 'AWD', color: '#c9ccd2', len: 4.64, wid: 2.06, hgt: 1.15, wb: 2.752, track: 0.812, cz: -0.088, model: 'real', paint: /Paint_Material1$/ },
+  { id: 'p1gtr', brand: 'McLane', name: 'P-1 GTR', real: 'McLaren P1 GTR', price: 330000, hp: 986, mass: 1440, top: 350, grip: 1.27, drive: 'RWD', color: '#f2c200', len: 4.6, wid: 1.98, hgt: 1.14, wb: 2.61, track: 0.806, cz: -0.1, model: 'real', paint: null, eye: [-0.31, 0.93, 0.05] },
+  { id: 'laferrari', brand: 'Ferrano', name: 'LaFerrano', real: 'Ferrari LaFerrari', price: 390000, hp: 963, mass: 1585, top: 350, grip: 1.22, drive: 'RWD', color: '#c40018', len: 4.7, wid: 2.1, hgt: 1.11, wb: 2.638, track: 0.825, cz: -0.177, model: 'real', paint: /MAT_Carpaint_Red/ },
+  { id: 'huayra', brand: 'Paganelli', name: 'Huayna', real: 'Pagani Huayra', price: 460000, hp: 730, mass: 1350, top: 370, grip: 1.25, drive: 'RWD', color: '#8a2c9a', len: 4.61, wid: 2.27, hgt: 1.15, wb: 2.75, track: 0.825, cz: -0.166, model: 'real', paint: /^PAG_HUAYRA_PAINT$/, eye: [-0.36, 0.94, 0.0] },
+  { id: 'one', brand: 'Kronigsberg', name: 'One Pro', real: 'Koenigsegg One:1', price: 620000, hp: 1360, mass: 1360, top: 440, grip: 1.27, drive: 'RWD', color: '#d8d8d8', len: 4.5, wid: 2.27, hgt: 1.11, wb: 2.755, track: 0.895, cz: -0.104, model: 'real', paint: null, eye: [-0.36, 0.93, 0.05] },
+];
+
+// Auteurs des modèles 3D (licence CC-BY 4.0 : https://creativecommons.org/licenses/by/4.0/).
+// Modèles modifiés pour le jeu : orientation, échelle, roues séparées, compression.
+export const CREDITS = [
+  { id: 'cayman', title: "2014 Porsche Cayman S (981)", author: 'Ddiaz Design', url: 'https://sketchfab.com/3d-models/2014-porsche-cayman-s-981-03e383400bb74626bcdedbbe198a5849' },
+  { id: 'c8', title: "2020 Chevrolet Corvette C8 Stingray Convertible", author: 'Ddiaz Design', url: 'https://sketchfab.com/3d-models/2020-chevrolet-corvette-c8-stingray-convertible-01d63aa7013347acbfa62bc00e0b2df6' },
+  { id: 'r8', title: "Audi R8", author: 'Randomness', url: 'https://sketchfab.com/3d-models/audi-r8-0e5c6feed3ff489093e33e686dd8f796' },
+  { id: 'mcstradale', title: "Maserati Granturismo Mc Stradale", author: 'dream', url: 'https://sketchfab.com/3d-models/maserati-granturismo-mc-stradale-bd664db30df143cc80ed6f47c50cc4dc' },
+  { id: 'gtr', title: "Nissan Aimgain GT R35 Type2", author: 'vecarz', url: 'https://sketchfab.com/3d-models/nissan-aimgain-gt-r35-type2-77456704dc1b4d299a23fecdf341003c' },
+  { id: 'vantage', title: "Aston Martin Vantage Roadster", author: 'vecarz', url: 'https://sketchfab.com/3d-models/aston-martin-vantage-roadster-wwwvecarzcom-dbdd5aadc1d64df289f65fc0f6da3c07' },
+  { id: 'f50', title: "1995 Ferrari F50", author: 'Ddiaz Design', url: 'https://sketchfab.com/3d-models/1995-ferrari-f50-9d7ec096be3546e3967ebdb5e4a87e31' },
+  { id: 'f458', title: "Ferrari 458 Italia", author: 'vicent091036', url: 'https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/ferrari.glb' },
+  { id: 'p911', title: "Porsche 911 with interior", author: 'n.brizitskaya', url: 'https://sketchfab.com/3d-models/porsche-911-with-interior-877b1bc1739f4a2bb65d62fd7ffd9f75' },
+  { id: 'huracan', title: "2019 Lamborghini Huracán GT LB★Silhouette", author: 'Ddiaz Design', url: 'https://sketchfab.com/3d-models/2019-lamborghini-huracan-gt-lbsilhouette-581ec409717e43e982f43272e8439c56' },
+  { id: 'f488', title: "2016 Ferrari 488 GTB", author: 'Ddiaz Design', url: 'https://sketchfab.com/3d-models/2016-ferrari-488-gtb-929feda77330442c892c334522d6ec10' },
+  { id: 'm720s', title: "2017 McLaren 720S", author: 'Ddiaz Design', url: 'https://sketchfab.com/3d-models/2017-mclaren-720s-738727995dd7489086975659fe852637' },
+  { id: 'carreragt', title: "2004 Porsche Carrera GT", author: 'Ddiaz Design', url: 'https://sketchfab.com/3d-models/2004-porsche-carrera-gt-a43be10ac0174dc0a35984c2d41d4058' },
+  { id: 'f8', title: "2020 Ferrari F8 Tributo", author: 'Ddiaz Design', url: 'https://sketchfab.com/3d-models/2020-ferrari-f8-tributo-8a86c4d634f64f8b8ee836bc93fa6ac8' },
+  { id: 'aventador', title: "2020 Lamborghini Aventador SVJ 63 Roadster", author: 'Ddiaz Design', url: 'https://sketchfab.com/3d-models/2020-lamborghini-aventador-svj-63-roadster-3a1191226c534574bf00f491d0deea0d' },
+  { id: 'p918', title: "2015 Porsche 918 Spyder", author: 'Ddiaz Design', url: 'https://sketchfab.com/3d-models/2015-porsche-918-spyder-f6d03ef13bf243c8b632ca7bacd8c0f3' },
+  { id: 'p1gtr', title: "Free McLaren P1 GTR", author: 'Desiccated_Lemon', url: 'https://sketchfab.com/3d-models/free-mclaren-p1-gtr-d805bec04cf5407fa7c036c20c726d39' },
+  { id: 'laferrari', title: "2014 Ferrari LaFerrari", author: 'Ddiaz Design', url: 'https://sketchfab.com/3d-models/2014-ferrari-laferrari-8b46fa49718647de846387ef4c1e95b3' },
+  { id: 'huayra', title: "Pagani Huayra [Free]", author: 'Black Snow', url: 'https://sketchfab.com/3d-models/pagani-huayra-free-c2d61a9f53a54a229547bb76e4b71e25' },
+  { id: 'one', title: "Koenigsegg One Pro", author: 'Allay Design', url: 'https://sketchfab.com/3d-models/koenigsegg-one-pro-26d50f742f3241f5a36081d93205c764' },
 ];
 
 export const PAINTS = ['#c8102e', '#ff8a00', '#ffd200', '#8bdc00', '#1fbf5f', '#38b6ff', '#1f4fd1', '#6a2bd9', '#ff3fa4', '#f0f0f0', '#9aa0a8', '#202226', '#0f5a3c', '#c9a227', '#5b2a1a', '#7a0019'];
@@ -42,10 +63,11 @@ export const WHEEL_R = 0.35;
 // Géométrie physique déduite des dimensions réelles de chaque voiture
 export function carDims(def) {
   return {
-    halfW: def.wid / 2 - 0.04,
+    halfW: def.wid / 2 - (def.model === 'real' ? 0.14 : 0.04),
     halfL: def.len / 2 - 0.08,
     wheelBase: def.wb / 2,
-    track: def.wid / 2 - 0.15,
+    track: def.track || def.wid / 2 - 0.15,
+    cz: def.cz || 0,
     wheelRadius: WHEEL_R,
   };
 }

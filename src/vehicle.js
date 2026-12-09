@@ -23,8 +23,8 @@ export class Vehicle {
     const bottom = MODEL_Y + 0.15;
     const shoulder = MODEL_Y + 0.82;
     const roof = MODEL_Y + def.hgt - 0.05;
-    body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW, (shoulder - bottom) / 2, DIM.halfL)), new CANNON.Vec3(0, (shoulder + bottom) / 2, 0));
-    body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW * 0.7, (roof - shoulder) / 2, DIM.halfL * 0.38)), new CANNON.Vec3(0, (roof + shoulder) / 2, 0.1));
+    body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW, (shoulder - bottom) / 2, DIM.halfL)), new CANNON.Vec3(0, (shoulder + bottom) / 2, DIM.cz));
+    body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW * 0.7, (roof - shoulder) / 2, DIM.halfL * 0.38)), new CANNON.Vec3(0, (roof + shoulder) / 2, DIM.cz + 0.1));
     body.angularDamping = 0.08;
     body.linearDamping = 0.0;
     body.allowSleep = false;

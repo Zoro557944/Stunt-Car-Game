@@ -1,12 +1,10 @@
 // Ressources embarquées dans le bundle (fonctionne en double-cliquant index.html, sans serveur).
 import * as THREE from 'three';
-import { parseGLB } from './carglb.js';
 import grassJpg from '../assets/grass.jpg';
 import grassNmJpg from '../assets/grass_nm.jpg';
 import carbonJpg from '../assets/carbon.jpg';
 import carbonNmJpg from '../assets/carbon_nm.jpg';
 import aoPng from '../assets/car_ao.png';
-import f458Glb from '../assets/ferrari458.glb';
 
 function blobUrl(bytes, type) {
   return URL.createObjectURL(new Blob([bytes], { type }));
@@ -32,11 +30,5 @@ export async function loadAssets(renderer, progress = () => {}) {
     loadTex(aoPng, 'image/png'),
   ]);
   if (A.ao) A.ao.wrapS = A.ao.wrapT = THREE.ClampToEdgeWrapping;
-  progress('Modèles 3D…');
-  try {
-    A.f458 = await parseGLB(f458Glb);
-  } catch (e) {
-    console.warn('Modèle 458 non chargé', e);
-  }
   return A;
 }

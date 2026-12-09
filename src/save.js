@@ -7,8 +7,8 @@ const KEY = 'stuntcar_save_v1';
 export function defaultSave() {
   return {
     money: 2000,
-    owned: ['c8'],
-    current: 'c8',
+    owned: ['cayman'],
+    current: 'cayman',
     colors: {},
     stats: newStats(),
     questsDone: {},
@@ -26,8 +26,8 @@ export function loadSave() {
     const s = { ...def, ...data };
     s.stats = { ...def.stats, ...(data.stats || {}) };
     s.settings = { ...def.settings, ...(data.settings || {}) };
-    s.owned = (s.owned || ['c8']).filter((id) => CARS.some((c) => c.id === id));
-    if (!s.owned.length) s.owned = ['c8'];
+    s.owned = (s.owned || ['cayman']).filter((id) => CARS.some((c) => c.id === id));
+    if (!s.owned.includes('cayman')) s.owned.unshift('cayman');
     if (!s.owned.includes(s.current)) s.current = s.owned[0];
     return s;
   } catch (e) {

@@ -1,5 +1,12 @@
 // Interface : HUD, compteur, minicarte, menus (garage, quêtes, carte, options).
-import { CARS, PAINTS } from './cars.js';
+import { CARS, PAINTS, CREDITS } from './cars.js';
+import thumbsJpg from '../assets/car_thumbs.jpg';
+
+// planche de vignettes (5 colonnes x 4 lignes, dans l'ordre de CARS)
+const THUMBS = URL.createObjectURL(new Blob([thumbsJpg], { type: 'image/jpeg' }));
+function thumbStyle(i) {
+  return `background-image:url(${THUMBS});background-position:${(i % 5) * 25}% ${Math.floor(i / 5) * (100 / 3)}%`;
+}
 import { saveModel, deleteModel } from './carglb.js';
 import { SPAWNS, MAP_HALF } from './world.js';
 
@@ -315,7 +322,7 @@ export class UI {
     root.innerHTML = `
       <div class="garage-top">
         <div><h2>${cur.brand} <span>${cur.name}</span></h2>
-        <div class="paint">Peinture (500 $) : ${paints}</div>
+        ${cur.model !== 'real' || cur.paint ? `<div class="paint">Peinture (500 $) : ${paints}</div>` : '<div class="paint">Livrée d\'origine (non repeignable)</div>'}
         <div class="import">Modèle 3D perso (.glb) :
           <label class="btn small">Importer…<input type="file" id="glb-file" accept=".glb,.gltf" hidden></label>
           <label class="chk"><input type="checkbox" id="glb-flip"> retourner 180°</label>
@@ -323,7 +330,7 @@ export class UI {
         </div></div>
         <div class="wallet">${fmt(save.money)} $</div>
       </div>
-      <div class="cars">${CARS.map((c) => {
+      <div class="cars">${CARS.map((c, i) => {
         const owned = save.owned.includes(c.id);
         const isCur = save.current === c.id;
         const can = save.money >= c.price;
@@ -333,7 +340,7 @@ export class UI {
             ? `<button class="btn" data-select="${c.id}">Conduire</button>`
             : `<button class="btn buy ${can ? '' : 'no'}" data-buy="${c.id}">${c.price === 0 ? 'Gratuit' : fmt(c.price) + ' $'}</button>`;
         return `<div class="car ${isCur ? 'cur' : ''} ${owned ? 'owned' : ''}">
-          <div class="car-color" style="background:${save.colors[c.id] || c.color}"></div>
+          <div class="car-thumb" style="${thumbStyle(i)}"></div>
           <div class="car-name"><small>${c.brand}</small>${c.name}</div>
           ${stat('Puissance', c.hp, maxHp, c.hp + ' ch')}
           ${stat('V. max', c.top, 450, c.top + ' km/h')}
@@ -495,7 +502,11 @@ export class UI {
         <tr><td>En l'air</td><td>↓ / S : cabrer (salto arrière) · ↑ / Z (ré-appuyer) : piquer · ←/→ : tonneau · Espace + ←/→ : vrille</td></tr>
         <tr><td>Souris</td><td>Clic-glisser pour regarder autour (caméra orbite), molette pour zoomer</td></tr>
       </table>
-      <p class="muted">Gagne de l'argent en roulant (plus tu vas vite, plus tu gagnes), en sautant, en faisant des figures, des drifts, en atterrissant sur les toits et en terminant des quêtes. Ta progression est sauvegardée automatiquement.</p>`;
+      <p class="muted">Gagne de l'argent en roulant (plus tu vas vite, plus tu gagnes), en sautant, en faisant des figures, des drifts, en atterrissant sur les toits et en terminant des quêtes. Ta progression est sauvegardée automatiquement.</p>
+      <details class="credits"><summary>Crédits des modèles 3D (CC-BY 4.0)</summary>
+        <ul>${CREDITS.map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.title}</a> — ${c.author}</li>`).join('')}</ul>
+        <p class="muted">Modèles sous licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC-BY 4.0</a>, adaptés pour le jeu (orientation, échelle, roues séparées, compression).</p>
+      </details>`;
     root.querySelector('#opt-vol').addEventListener('input', (e) => {
       st.volume = parseFloat(e.target.value);
       g.audio.setVolume(st.volume);

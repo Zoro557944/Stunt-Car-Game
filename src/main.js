@@ -1,11 +1,12 @@
 // STUNT CAR GAME — point d'entrée.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { CARS, carById, WHEEL_R, SUSP, MODEL_Y } from './cars.js';
+import { CARS, carById, SUSP, MODEL_Y } from './cars.js';
 import { Vehicle } from './vehicle.js';
 import { buildCarVisual, disposeVisual } from './carmodel.js';
 import { loadAssets } from './assets.js';
 import { parseGLB, loadAllModels } from './carglb.js';
+import { loadRealModel, isModelLoaded } from './realcar.js';
 import { buildWorld, zoneAt, SPAWNS } from './world.js';
 import { QuestManager } from './quests.js';
 import { loadSave, writeSave, resetSave } from './save.js';
@@ -97,7 +98,8 @@ class Game {
     this.input.bindTouch(document);
 
     // ---- Voiture
-    this.selectCar(this.save.current, SPAWNS[0]);
+    progress('Chargement de la voiture…');
+    await this.selectCar(this.save.current, SPAWNS[0]);
     this.resetStuntState();
     this.drift = 0;
     this.driftHold = 0;
@@ -226,8 +228,23 @@ class Game {
   }
 
   // ---------------- Voitures ----------------
-  selectCar(id, spawn) {
+  // charge (si besoin) le vrai modèle 3D puis remplace la voiture
+  async selectCar(id, spawn) {
     const def = carById(id);
+    const token = (this.carToken = (this.carToken || 0) + 1);
+    let template = null;
+    if ((def.model === 'real' || def.model === 'f458') && !this.imported[id]) {
+      if (!isModelLoaded(id) && this.ui && this.car) this.ui.toast('Chargement…', `${def.brand} ${def.name}`);
+      try {
+        template = await loadRealModel(id);
+      } catch (e) {
+        console.error(e);
+        if (this.ui) this.ui.toast('Modèle indisponible', `${def.brand} ${def.name}`, 'bad');
+        if (this.car) return;
+        throw e;
+      }
+      if (token !== this.carToken) return;
+    }
     let pos;
     let yaw;
     if (this.car) {
@@ -247,15 +264,16 @@ class Game {
     car.body.collisionFilterGroup = 2;
     car.place(pos.x, pos.y, pos.z, yaw);
     this.car = car;
-    const color = this.save.colors[id] || def.color;
-    this.buildModel(def, color);
+    this.template = template;
+    this.buildModel(def, this.save.colors[id] || null);
     this.applyCameraVisibility();
     this.resetStuntState();
     writeSave(this.save);
+    if (this.ui && this.ui.menuOpen) this.ui.renderMenu();
   }
 
   buildModel(def, color) {
-    const visual = buildCarVisual(def, color, { assets: this.assets, imported: this.imported });
+    const visual = buildCarVisual(def, color, { assets: this.assets, imported: this.imported, template: this.template });
     const group = new THREE.Group();
     visual.root.position.y = MODEL_Y;
     group.add(visual.root);
@@ -271,14 +289,16 @@ class Game {
     const def = this.car.def;
     this.scene.remove(this.model.group);
     disposeVisual(this.model.visual);
-    this.buildModel(def, this.save.colors[def.id] || def.color);
+    this.buildModel(def, this.save.colors[def.id] || null);
     this.applyCameraVisibility();
   }
 
   async setImported(id, buffer, meta) {
     if (buffer) this.imported[id] = { scene: await parseGLB(buffer), meta };
     else delete this.imported[id];
-    if (this.car.def.id === id) this.rebuildModel();
+    if (this.car.def.id !== id) return;
+    if (!buffer && this.car.def.model === 'real') await this.selectCar(id);
+    else this.rebuildModel();
   }
 
   buyCar(id) {
@@ -292,7 +312,7 @@ class Game {
   }
 
   paintCar(color) {
-    if (this.save.money < 500) return;
+    if (this.save.money < 500 || !this.model.visual.paint.length) return;
     this.save.money -= 500;
     this.save.colors[this.save.current] = color;
     for (const m of this.model.visual.paint) m.color.set(color);
@@ -573,7 +593,7 @@ class Game {
     if (!this.model) return;
     const inside = this.camMode === 3;
     const v = this.model.visual;
-    if (v.fill) v.fill.intensity = inside ? 0.35 : 0;
+    if (v.fill) v.fill.intensity = inside ? (v.fill.userData.on ?? 0.35) : 0;
     for (const m of v.glass) {
       if (m.userData.baseOpacity === undefined) m.userData.baseOpacity = m.opacity;
       m.opacity = inside ? Math.min(m.userData.baseOpacity, 0.12) : m.userData.baseOpacity;
@@ -674,7 +694,7 @@ class Game {
       const w = vis.wheels[i];
       const c = vis.centers[i];
       if (!w) continue;
-      w.pivot.position.set(c.x, WHEEL_R + (SUSP.staticLen - wi.suspensionLength), c.z);
+      w.pivot.position.set(c.x, c.y + (SUSP.staticLen - wi.suspensionLength), c.z);
       w.pivot.rotation.y = wi.steering;
       w.spin.rotation.x = -this.car.wheelSpin[i];
     }

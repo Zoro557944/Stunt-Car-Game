@@ -8,7 +8,7 @@ Jeu de voiture 3D en open world, dans le navigateur, axé sur les **cascades et 
 1. Télécharge le dépôt (bouton **Code → Download ZIP**) et décompresse-le.
 2. Double-clique sur **`index.html`** : le jeu s'ouvre dans ton navigateur (Chrome, Edge ou Firefox).
 
-Pas d'installation, pas de serveur : tout est dans `index.html` + `dist/game.js`.
+Pas d'installation, pas de serveur : tout est dans `index.html` + `dist/` (le jeu et un fichier par voiture).
 La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans le navigateur.
 
 ## 🎮 Commandes
@@ -48,21 +48,22 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
 - **126 quêtes** : distance (1 à 500 km), vitesse, temps en l'air, longueur de saut, nombre de sauts, hauteur,
   figures, atterrissages parfaits, toits précis, exploration des zones, drift, argent gagné, collection de voitures,
   marques (Lanzarotti, Ferrano…), étoiles, nitro, défis par zone, combos…
-- **25 supercars** inspirées de modèles réels, avec des **noms et logos modifiés** : Chevalier Corsa C8 / Z06, Nisaru GT-X,
-  Dodgeur Vypra ACR, Pfalzer 9X1 GT3 RS / 9.18 Spyder, Ashton Marlin Vanguard, Audax R-8, Maserotti MC-20,
-  Lanzarotti Uragano EVO / STO / Avventura SVJ / Rivolta, Mercator AMX GT, Ferrano 4.5 Italia / 4.8 Pista / SF-X / LaFerrano,
-  McLane 7.2S / Senza, Fjord GT, Paganelli Huayna, Rimar Nevara, Kronigsberg Jeskor, Bugani Chiaro.
-  Dimensions, puissance, poids, vitesse max, adhérence et transmission reprennent celles des vraies voitures.
-- Habitacle détaillé : compteur numérique animé, écran GPS, volant avec LED de rapport, sièges baquets,
-  **rétroviseur intérieur fonctionnel**.
-- Peinture personnalisable dans le garage.
+- **20 supercars en vrais modèles 3D** (carrosserie, jantes et **habitacle réels**), avec des **noms modifiés** :
+  Pfalzer Kayman S (gratuite) · Chevalier Corsa C8 Cabriolet · Audax R-8 V10 · Maserotti GranTurismo MC ·
+  Nisaru GT-X R35 Aimgain · Ashton Marlin Vanguard Roadster · Ferrano F-50 · Ferrano 4.5 Italia · Pfalzer 9X1 Turbo S ·
+  Lanzarotti Uragano LB Silhouette · Ferrano 4.8 GTB · McLane 7.2S · Pfalzer Carrera GTX · Ferrano F-8 Tributo ·
+  Lanzarotti Avventura SVJ Roadster · Pfalzer 9.18 Spyder · McLane P-1 GTR · LaFerrano · Paganelli Huayna · Kronigsberg One Pro.
+- Physique calée sur chaque vraie voiture : puissance, poids, vitesse max, transmission (propulsion / 4 roues motrices),
+  **empattement et voies mesurés sur le modèle 3D**. Les roues tournent, braquent et suivent la suspension.
+- Caméras capot et intérieure placées automatiquement (pare-brise détecté sur le modèle), habitacle éclairé.
+- Peinture personnalisable dans le garage (sauf livrées de course d'origine : R-8, MC, P-1 GTR, One Pro).
 
-## 🚘 Mettre tes propres modèles 3D (carrosserie exacte)
+## 🚘 Ajouter d'autres modèles 3D
 
-La « Ferrano 4.5 Italia » et la « 4.8 Pista » utilisent un vrai modèle 3D détaillé. Les autres voitures sont
-générées en 3D par le jeu (formes, phares, prises d'air, jantes…).
+Les voitures sont de vrais modèles 3D (fichiers `assets/cars/<id>.glb`), chargés seulement quand tu choisis la voiture
+(`dist/cars/<id>.js`) pour que le jeu démarre vite.
 
-Pour avoir une carrosserie exacte, tu peux **importer ton propre fichier `.glb`** pour n'importe quelle voiture :
+Tu peux aussi **importer ton propre fichier `.glb`** pour n'importe quelle voiture :
 Garage → choisis la voiture → **Importer…**. Le modèle est mis à l'échelle automatiquement, les roues sont détectées
 par leur nom (`wheel`, `tire`, `rim`, `roue`…) et il reste enregistré dans le navigateur.
 Coche « retourner 180° » si la voiture apparaît à l'envers. « Remettre le modèle d'origine » annule l'import.
@@ -70,8 +71,32 @@ Coche « retourner 180° » si la voiture apparaît à l'envers. « Remettre le 
 
 ## 📜 Crédits
 
-- Modèle 3D « Ferrari 458 Italia » : **vicent091036**, licence CC-BY 4.0 (via les exemples de three.js) —
-  badges neutralisés dans le jeu.
+Modèles 3D sous licence **CC-BY 4.0** (https://creativecommons.org/licenses/by/4.0/), adaptés pour le jeu
+(orientation, mise à l'échelle, roues séparées, compression). Les marques et noms des voitures ont été modifiés dans le jeu.
+
+| Voiture (jeu) | Modèle d'origine | Auteur |
+|---|---|---|
+| Pfalzer Kayman S | [2014 Porsche Cayman S (981)](https://sketchfab.com/3d-models/2014-porsche-cayman-s-981-03e383400bb74626bcdedbbe198a5849) | Ddiaz Design |
+| Chevalier Corsa C8 Cabriolet | [2020 Chevrolet Corvette C8 Stingray Convertible](https://sketchfab.com/3d-models/2020-chevrolet-corvette-c8-stingray-convertible-01d63aa7013347acbfa62bc00e0b2df6) | Ddiaz Design |
+| Audax R-8 V10 | [Audi R8](https://sketchfab.com/3d-models/audi-r8-0e5c6feed3ff489093e33e686dd8f796) | Randomness |
+| Maserotti GranTurismo MC | [Maserati Granturismo Mc Stradale](https://sketchfab.com/3d-models/maserati-granturismo-mc-stradale-bd664db30df143cc80ed6f47c50cc4dc) | dream |
+| Nisaru GT-X R35 Aimgain | [Nissan Aimgain GT R35 Type2](https://sketchfab.com/3d-models/nissan-aimgain-gt-r35-type2-77456704dc1b4d299a23fecdf341003c) | vecarz |
+| Ashton Marlin Vanguard Roadster | [Aston Martin Vantage Roadster](https://sketchfab.com/3d-models/aston-martin-vantage-roadster-wwwvecarzcom-dbdd5aadc1d64df289f65fc0f6da3c07) | vecarz |
+| Ferrano F-50 | [1995 Ferrari F50](https://sketchfab.com/3d-models/1995-ferrari-f50-9d7ec096be3546e3967ebdb5e4a87e31) | Ddiaz Design |
+| Ferrano 4.5 Italia | [Ferrari 458 Italia](https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/ferrari.glb) (exemples three.js) | vicent091036 |
+| Pfalzer 9X1 Turbo S | [Porsche 911 with interior](https://sketchfab.com/3d-models/porsche-911-with-interior-877b1bc1739f4a2bb65d62fd7ffd9f75) | n.brizitskaya |
+| Lanzarotti Uragano LB Silhouette | [2019 Lamborghini Huracán GT LB★Silhouette](https://sketchfab.com/3d-models/2019-lamborghini-huracan-gt-lbsilhouette-581ec409717e43e982f43272e8439c56) | Ddiaz Design |
+| Ferrano 4.8 GTB | [2016 Ferrari 488 GTB](https://sketchfab.com/3d-models/2016-ferrari-488-gtb-929feda77330442c892c334522d6ec10) | Ddiaz Design |
+| McLane 7.2S | [2017 McLaren 720S](https://sketchfab.com/3d-models/2017-mclaren-720s-738727995dd7489086975659fe852637) | Ddiaz Design |
+| Pfalzer Carrera GTX | [2004 Porsche Carrera GT](https://sketchfab.com/3d-models/2004-porsche-carrera-gt-a43be10ac0174dc0a35984c2d41d4058) | Ddiaz Design |
+| Ferrano F-8 Tributo | [2020 Ferrari F8 Tributo](https://sketchfab.com/3d-models/2020-ferrari-f8-tributo-8a86c4d634f64f8b8ee836bc93fa6ac8) | Ddiaz Design |
+| Lanzarotti Avventura SVJ Roadster | [2020 Lamborghini Aventador SVJ 63 Roadster](https://sketchfab.com/3d-models/2020-lamborghini-aventador-svj-63-roadster-3a1191226c534574bf00f491d0deea0d) | Ddiaz Design |
+| Pfalzer 9.18 Spyder | [2015 Porsche 918 Spyder](https://sketchfab.com/3d-models/2015-porsche-918-spyder-f6d03ef13bf243c8b632ca7bacd8c0f3) | Ddiaz Design |
+| McLane P-1 GTR | [Free McLaren P1 GTR](https://sketchfab.com/3d-models/free-mclaren-p1-gtr-d805bec04cf5407fa7c036c20c726d39) | Desiccated_Lemon |
+| LaFerrano | [2014 Ferrari LaFerrari](https://sketchfab.com/3d-models/2014-ferrari-laferrari-8b46fa49718647de846387ef4c1e95b3) | Ddiaz Design |
+| Paganelli Huayna | [Pagani Huayra [Free]](https://sketchfab.com/3d-models/pagani-huayra-free-c2d61a9f53a54a229547bb76e4b71e25) | Black Snow |
+| Kronigsberg One Pro | [Koenigsegg One Pro](https://sketchfab.com/3d-models/koenigsegg-one-pro-26d50f742f3241f5a36081d93205c764) | Allay Design |
+
 - Textures herbe, carbone et ombre de voiture : exemples de [three.js](https://github.com/mrdoob/three.js) (MIT).
 
 ## 🛠️ Développement
@@ -80,7 +105,7 @@ Code source dans `src/` (Three.js pour la 3D, cannon-es pour la physique).
 
 ```bash
 npm install
-npm run build   # régénère dist/game.js
+npm run build   # régénère dist/game.js et dist/cars/*.js
 npm run watch   # reconstruit automatiquement à chaque modification
 ```
 
@@ -89,10 +114,10 @@ npm run watch   # reconstruit automatiquement à chaque modification
 | `src/main.js` | Boucle de jeu, caméras, cascades, argent |
 | `src/vehicle.js` | Physique de la voiture (moteur, freins, drift, nitro, aéro) |
 | `src/cars.js` | Liste des voitures et caractéristiques |
-| `src/carmodel.js` | Choix du modèle 3D (importé, réaliste embarqué ou généré) |
-| `src/carbuilder.js` | Générateur de carrosseries (surfaces lissées, optiques, jantes, ailerons) |
-| `src/interior.js` | Habitacle (planche de bord, écrans, volant, sièges, rétroviseur) |
-| `src/carglb.js` | Chargement des modèles `.glb` (458 embarquée + imports) |
+| `src/carmodel.js` | Choix du modèle 3D (importé par le joueur ou vrai modèle) |
+| `src/realcar.js` | Chargement à la demande des vrais modèles, roues, peinture, feux stop, caméras |
+| `src/carglb.js` | Lecture des `.glb` (458 + imports du joueur) |
+| `tools/pack-cars.mjs` | Emballe `assets/cars/*.glb` en `dist/cars/*.js` (fonctionne sans serveur) |
 | `src/scenery.js` | Ciel, montagnes, arbres, herbe, textures de sol |
 | `src/effects.js` | Traces de pneus et fumée |
 | `src/world.js` / `src/builder.js` | Construction de la carte |
