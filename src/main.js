@@ -371,8 +371,9 @@ class Game {
     if (this.ui && this.ui.menuOpen) this.ui.renderMenu();
   }
 
-  buildModel(def, color) {
-    const visual = buildCarVisual(def, color, { assets: this.assets, imported: this.imported, template: this.template });
+  buildModel(def, color, template = this.template) {
+    const visual = buildCarVisual(def, color, { assets: this.assets, imported: this.imported, template });
+    visual.paintOrig = visual.paint.map((mt) => mt.color.clone()); // couleur enregistrée (pour annuler un aperçu)
     const group = new THREE.Group();
     visual.root.position.y = MODEL_Y;
     group.add(visual.root);
@@ -392,7 +393,47 @@ class Game {
       shadow.castShadow = false;
       this.scene.add(shadow);
     }
-    this.model = { group, visual, cams: visual.cams, shadow };
+    this.model = { group, visual, cams: visual.cams, shadow, id: def.id };
+  }
+
+  // ---------------- Garage : aperçu avant achat ----------------
+  // Affiche une autre voiture (ou la sienne) à la place du visuel actuel, sans changer la voiture conduite.
+  async previewCar(id) {
+    const def = carById(id);
+    this.previewWanted = id;
+    let template = this.template;
+    if (id !== this.car.def.id && (def.model === 'real' || def.model === 'f458')) {
+      if (!isModelLoaded(id)) this.ui.toast('Chargement…', `${def.brand} ${def.name}`);
+      try {
+        template = await loadRealModel(id);
+      } catch (e) {
+        return;
+      }
+    }
+    if (this.previewWanted !== id) return; // une autre voiture a été choisie entre-temps
+    if (this.model.id !== id) this.swapVisual(def, this.save.colors[id] || null, template);
+  }
+
+  // Fin d'aperçu (menu fermé) : on remet la voiture conduite avec sa couleur enregistrée
+  endPreview() {
+    this.previewWanted = null;
+    if (!this.model || !this.car) return;
+    if (this.model.id !== this.car.def.id) this.swapVisual(this.car.def, this.save.colors[this.car.def.id] || null, this.template);
+    else this.previewPaint(null);
+  }
+
+  // Aperçu d'une couleur sur la voiture affichée (null = couleur enregistrée)
+  previewPaint(color) {
+    const v = this.model.visual;
+    v.paint.forEach((mt, i) => mt.color.copy(color ? new THREE.Color(color) : v.paintOrig[i]));
+  }
+
+  swapVisual(def, color, template) {
+    this.scene.remove(this.model.group);
+    if (this.model.shadow) this.scene.remove(this.model.shadow);
+    disposeVisual(this.model.visual);
+    this.buildModel(def, color, template);
+    this.applyCameraVisibility();
   }
 
   // remplace le visuel de la voiture actuelle (après import / suppression d'un modèle)
@@ -423,12 +464,17 @@ class Game {
     this.quests.check();
   }
 
-  paintCar(color) {
-    if (this.save.money < 500 || !this.model.visual.paint.length) return;
+  // Achat d'une peinture pour la voiture affichée dans le garage (qui doit être possédée)
+  paintCar(color, id = this.model.id) {
+    if (!this.save.owned.includes(id) || this.save.money < 500 || !this.model.visual.paint.length) return false;
     this.save.money -= 500;
-    this.save.colors[this.save.current] = color;
-    for (const m of this.model.visual.paint) m.color.set(color);
+    this.save.colors[id] = color;
+    if (this.model.id === id) {
+      for (const mt of this.model.visual.paint) mt.color.set(color);
+      this.model.visual.paintOrig = this.model.visual.paint.map((mt) => mt.color.clone());
+    }
     writeSave(this.save);
+    return true;
   }
 
   teleport(id) {

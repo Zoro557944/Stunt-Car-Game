@@ -300,7 +300,13 @@ export class UI {
   }
 
   openMenu(tab) {
+    const was = this.menuOpen ? this.tab : null;
     this.tab = tab || this.tab;
+    if (this.tab === 'garage' && was !== 'garage') {
+      this.gSel = this.game.save.current;
+      this.gPaint = null;
+    }
+    if (this.tab !== 'garage' && was === 'garage') this.game.endPreview();
     this.el.menu.classList.add('open');
     document.documentElement.classList.add('menu-open');
     this.el.menu.classList.toggle('garage', this.tab === 'garage');
@@ -312,6 +318,7 @@ export class UI {
   closeMenu() {
     this.el.menu.classList.remove('open');
     document.documentElement.classList.remove('menu-open');
+    this.game.endPreview();
     this.game.onMenu(false);
   }
 
@@ -328,69 +335,114 @@ export class UI {
     else this.renderOptions(b);
   }
 
+  // Garage : on sélectionne d'abord (rond blanc + aperçu 3D sur la voiture), puis on valide avec le bouton.
   renderGarage(root) {
     const g = this.game;
     const save = g.save;
-    const cur = CARS.find((c) => c.id === save.current);
+    if (!this.gSel || !CARS.some((c) => c.id === this.gSel)) this.gSel = save.current;
+    const sel = CARS.find((c) => c.id === this.gSel);
+    const owned = save.owned.includes(sel.id);
+    const isCur = save.current === sel.id;
     const maxHp = Math.max(...CARS.map((c) => c.hp));
     const stat = (label, v, max, txt) =>
       `<div class="st"><span>${label}</span><div class="bar"><i style="width:${Math.min(100, (v / max) * 100)}%"></i></div><b>${txt}</b></div>`;
+    const savedColor = save.colors[sel.id] || null;
+    const paintable = sel.model !== 'real' || !!sel.paint;
     const paints = PAINTS.map(
-      (p) => `<button class="swatch" style="background:${p}" data-paint="${p}" title="Peinture 500 $"></button>`,
+      (p) => `<button class="swatch ${this.gPaint === p ? 'sel' : ''} ${savedColor === p ? 'cur' : ''}" style="background:${p}" data-paint="${p}" title="${savedColor === p ? 'Couleur actuelle' : 'Voir cette couleur'}"></button>`,
     ).join('');
+    // bouton d'action de la voiture sélectionnée
+    let carBtn;
+    if (isCur) carBtn = `<button class="btn sel" disabled>✔ Au volant</button>`;
+    else if (owned) carBtn = `<button class="btn" id="g-drive">Conduire cette voiture</button>`;
+    else carBtn = `<button class="btn buy ${save.money >= sel.price ? '' : 'no'}" id="g-buy">${sel.price === 0 ? 'Obtenir (gratuit)' : 'Acheter — ' + fmt(sel.price) + ' $'}</button>
+      ${save.money < sel.price ? `<span class="need">Il te manque ${fmt(sel.price - save.money)} $</span>` : ''}`;
+    // bloc peinture
+    let paintHtml;
+    if (!paintable) paintHtml = '<div class="paint">Livrée d\'origine (non repeignable)</div>';
+    else if (!owned) paintHtml = `<div class="paint">Peinture : achète d'abord cette voiture pour la repeindre.</div>`;
+    else {
+      const canBuy = this.gPaint && this.gPaint !== savedColor;
+      paintHtml = `<div class="paint">Peinture : ${paints}</div>
+        <div class="paint-act">${canBuy
+          ? `<button class="btn buy ${save.money >= 500 ? '' : 'no'}" id="g-paint">Acheter cette peinture — 500 $</button><button class="btn ghost small" id="g-paint-cancel">Annuler</button>`
+          : '<span class="muted">Touche une couleur pour la voir sur la voiture.</span>'}</div>`;
+    }
     root.innerHTML = `
       <div class="garage-top">
-        <div><h2>${cur.brand} <span>${cur.name}</span></h2>
-        ${cur.model !== 'real' || cur.paint ? `<div class="paint">Peinture (500 $) : ${paints}</div>` : '<div class="paint">Livrée d\'origine (non repeignable)</div>'}
-</div>
+        <div><h2>${sel.brand} <span>${sel.name}</span></h2>
+        <div class="car-act">${carBtn}</div>
+        ${paintHtml}
+        </div>
         <div class="wallet">${fmt(save.money)} $</div>
       </div>
       <div class="cars">${CARS.map((c, i) => {
-        const owned = save.owned.includes(c.id);
-        const isCur = save.current === c.id;
-        const can = save.money >= c.price;
-        const btn = isCur
-          ? `<button class="btn sel" disabled>Au volant</button>`
-          : owned
-            ? `<button class="btn" data-select="${c.id}">Conduire</button>`
-            : `<button class="btn buy ${can ? '' : 'no'}" data-buy="${c.id}">${c.price === 0 ? 'Gratuit' : fmt(c.price) + ' $'}</button>`;
-        return `<div class="car ${isCur ? 'cur' : ''} ${owned ? 'owned' : ''}">
+        const o = save.owned.includes(c.id);
+        const cur = save.current === c.id;
+        const tag = cur ? '<b class="tag drive">Au volant</b>' : o ? '<b class="tag own">Possédée</b>' : `<b class="tag price">${c.price === 0 ? 'Gratuit' : fmt(c.price) + ' $'}</b>`;
+        return `<div class="car ${cur ? 'cur' : ''} ${o ? 'owned' : ''} ${c.id === sel.id ? 'sel' : ''}" data-pick="${c.id}">
           <div class="car-thumb" style="${thumbStyle(i)}"></div>
           <div class="car-name"><small>${c.brand}</small>${c.name}</div>
           ${stat('Puissance', c.hp, maxHp, c.hp + ' ch')}
           ${stat('V. max', c.top, 450, c.top + ' km/h')}
           ${stat('Adhérence', c.grip - 0.8, 0.55, c.drive)}
           ${stat('Poids', 2300 - c.mass, 1200, c.mass + ' kg')}
-          ${btn}</div>`;
+          ${tag}</div>`;
       }).join('')}</div>`;
-    root.querySelectorAll('[data-select]').forEach((el) =>
+    // sélection d'une voiture : aperçu 3D
+    root.querySelectorAll('[data-pick]').forEach((el) =>
       el.addEventListener('click', () => {
-        g.selectCar(el.dataset.select);
+        if (this.gSel === el.dataset.pick) return;
+        this.gSel = el.dataset.pick;
+        this.gPaint = null;
+        g.previewCar(this.gSel);
         this.renderMenu();
       }),
     );
-    root.querySelectorAll('[data-buy]').forEach((el) =>
-      el.addEventListener('click', () => {
-        const id = el.dataset.buy;
-        const c = CARS.find((x) => x.id === id);
-        if (save.money < c.price) {
-          this.toast('Pas assez d\'argent', `Il te manque ${fmt(c.price - save.money)} $`, 'bad');
+    const buy = root.querySelector('#g-buy');
+    if (buy)
+      buy.addEventListener('click', () => {
+        if (save.money < sel.price) {
+          this.toast('Pas assez d\'argent', `Il te manque ${fmt(sel.price - save.money)} $`, 'bad');
           return;
         }
-        g.buyCar(id);
+        g.buyCar(sel.id);
+        this.gPaint = null;
+        this.renderMenu();
+      });
+    const drive = root.querySelector('#g-drive');
+    if (drive)
+      drive.addEventListener('click', () => {
+        g.selectCar(sel.id);
+        this.gPaint = null;
+        this.renderMenu();
+      });
+    // sélection d'une couleur : aperçu sur la voiture
+    root.querySelectorAll('[data-paint]').forEach((el) =>
+      el.addEventListener('click', () => {
+        this.gPaint = el.dataset.paint === savedColor ? null : el.dataset.paint;
+        g.previewPaint(this.gPaint);
         this.renderMenu();
       }),
     );
-    root.querySelectorAll('[data-paint]').forEach((el) =>
-      el.addEventListener('click', () => {
+    const pb = root.querySelector('#g-paint');
+    if (pb)
+      pb.addEventListener('click', () => {
         if (save.money < 500) {
           this.toast('Pas assez d\'argent', 'La peinture coûte 500 $', 'bad');
           return;
         }
-        g.paintCar(el.dataset.paint);
+        if (g.paintCar(this.gPaint, sel.id)) this.toast('Peinture achetée', `${sel.brand} ${sel.name}`, 'good');
+        this.gPaint = null;
         this.renderMenu();
-      }),
-    );
+      });
+    const pc = root.querySelector('#g-paint-cancel');
+    if (pc)
+      pc.addEventListener('click', () => {
+        this.gPaint = null;
+        g.previewPaint(null);
+        this.renderMenu();
+      });
   }
 
   renderQuests(root) {

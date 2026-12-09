@@ -107,7 +107,17 @@
   .garage-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
   .wallet { font-size: 30px; font-weight: 800; color: #7dff8a; }
   .paint { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; opacity: .95; }
-  .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); cursor: pointer; }
+  .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); cursor: pointer; position: relative; transition: transform .12s; padding: 0; }
+  .swatch.cur::after { content: '✓'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 15px; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+  .swatch.sel { box-shadow: 0 0 0 3px #fff, 0 0 0 5px rgba(0,0,0,.55); transform: scale(1.15); border-color: transparent; }
+  .car-act, .paint-act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+  .need { color: #ff8a8a; font-size: 13px; font-weight: 700; }
+  .car { cursor: pointer; transition: box-shadow .12s, transform .12s; }
+  .cars .car.sel { box-shadow: 0 0 0 3px #fff, inset 0 0 0 1px rgba(255,176,0,.6); transform: translateY(-2px); }
+  .tag { margin-top: 8px; text-align: center; padding: 7px; border-radius: 8px; font-size: 13px; }
+  .tag.drive { background: #3a3f4a; color: #9ef59e; }
+  .tag.own { background: rgba(125,255,138,.12); color: #9ef59e; }
+  .tag.price { background: rgba(255,176,0,.15); color: #ffcf5d; }
   .cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px,1fr)); gap: 12px; margin-top: 16px; }
   .car { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
   .car.cur { border-color: #ffb000; box-shadow: 0 0 0 1px #ffb000 inset; }
