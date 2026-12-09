@@ -758,8 +758,8 @@ class Game {
     const b = this.car.body;
     const g = this.model.group;
     const p = new THREE.Vector3(b.position.x, b.position.y, b.position.z);
-    const kmh = Math.abs(this.car.speed) * 3.6;
-    let fov = 65 + Math.min(14, kmh / 25) + (this.car.nitroActive ? 4 : 0);
+    // angle de vue fixe : plus d'effet d'éloignement / d'étirement avec la vitesse
+    let fov = 65;
     const mode = this.camMode;
     // cap lissé
     const target = this.heading();
@@ -799,6 +799,15 @@ class Game {
         desired.set(hp.x, hp.y, hp.z).lerp(new THREE.Vector3(p.x, p.y + 1, p.z), 0.12);
       }
       if (desired.y < 0.4) desired.y = 0.4;
+      // la caméra suit le déplacement de la voiture sans retard (sinon elle « traîne » loin derrière à
+      // grande vitesse) ; seuls les changements d'angle et de hauteur restent adoucis
+      if (this.camCarPrev && !snap) {
+        const mv = p.clone().sub(this.camCarPrev);
+        if (mv.lengthSq() < 400) {
+          this.camPos.add(mv);
+          this.camLook.add(mv);
+        }
+      }
       const k = snap ? 1 : 1 - Math.exp(-dt * (mode === 4 ? 12 : 9));
       this.camPos.lerp(desired, k);
       cam.position.copy(this.camPos);
@@ -807,7 +816,9 @@ class Game {
       this.camLook.lerp(look, snap ? 1 : 1 - Math.exp(-dt * 14));
       cam.up.set(0, 1, 0);
       cam.lookAt(this.camLook);
+      this.camCarPrev = p.clone();
     } else {
+      this.camCarPrev = null;
       // caméras embarquées
       const local = mode === 2 ? this.model.cams.hood : this.model.cams.interior;
       g.updateMatrixWorld(true);
@@ -817,7 +828,7 @@ class Game {
       const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(g.quaternion);
       cam.up.copy(upv);
       cam.lookAt(pos.clone().add(fwd));
-      fov = mode === 3 ? 62 + Math.min(8, kmh / 40) : fov;
+      fov = mode === 3 ? 62 : fov;
       this.camPos.copy(pos);
     }
     if (Math.abs(cam.fov - fov) > 0.05) {
