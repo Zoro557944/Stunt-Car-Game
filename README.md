@@ -11,6 +11,24 @@ Jeu de voiture 3D en open world, dans le navigateur, axé sur les **cascades et 
 Pas d'installation, pas de serveur : tout est dans `index.html` + `dist/` (le jeu et un fichier par voiture).
 La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans le navigateur.
 
+## 🌐 Mettre le jeu en ligne sur Netlify
+
+**Méthode 1 — glisser-déposer (la plus simple, sans compte GitHub relié)**
+1. Va sur https://app.netlify.com/drop (connecte-toi ou crée un compte gratuit).
+2. Décompresse `stunt-car-game-netlify.zip` (fourni à part) et **glisse le dossier** sur la page.
+   Ou, depuis ce dépôt : glisse un dossier contenant seulement `index.html` et le dossier `dist/`.
+3. Netlify te donne une adresse du type `https://nom-au-hasard.netlify.app` : c'est ton jeu en ligne.
+   Tu peux changer le nom dans *Site configuration → Change site name*.
+
+**Méthode 2 — relier le dépôt GitHub (mise à jour automatique à chaque modification)**
+1. Sur Netlify : *Add new site → Import an existing project → GitHub* et choisis ce dépôt.
+2. Choisis la branche à publier. Le fichier `netlify.toml` règle tout seul la configuration
+   (aucune compilation : il copie `index.html` et `dist/` dans `public/`).
+3. Clique sur *Deploy*.
+
+Le site fait environ 61 Mo (dont ~58 Mo de modèles de voitures, chargés seulement quand on choisit la voiture),
+ce qui passe dans l'offre gratuite de Netlify.
+
 ## 🎮 Commandes
 
 | Touche | Action |
