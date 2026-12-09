@@ -1,0 +1,242 @@
+// Physique de la voiture (cannon-es RaycastVehicle) — indépendant du rendu.
+// Convention : l'avant de la voiture est l'axe -Z local, Y vers le haut.
+import * as CANNON from 'cannon-es';
+import { DIM } from './cars.js';
+
+const HP_TO_W = 745.7;
+
+export class Vehicle {
+  constructor(world, def, materials) {
+    this.world = world;
+    this.def = def;
+    this.mass = def.mass;
+    const power = def.hp * HP_TO_W;
+    this.power = power;
+    this.topSpeed = def.top / 3.6;
+    // Traînée calibrée pour que la vitesse de pointe soit atteinte naturellement
+    this.dragK = (power * 0.92) / Math.pow(this.topSpeed, 3);
+
+    const body = new CANNON.Body({ mass: def.mass, material: materials.chassis });
+    const box = new CANNON.Box(new CANNON.Vec3(DIM.halfW, DIM.halfH, DIM.halfL));
+    body.addShape(box, new CANNON.Vec3(0, 0.12, 0)); // centre de gravité abaissé
+    // Petite "bulle" cabine pour les tonneaux
+    body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW * 0.7, 0.22, DIM.halfL * 0.45)), new CANNON.Vec3(0, 0.62, 0.15));
+    body.angularDamping = 0.08;
+    body.linearDamping = 0.0;
+    body.allowSleep = false;
+    body.userData = { kind: 'car' };
+    this.body = body;
+
+    const grip = def.grip;
+    const wheelOpts = {
+      radius: DIM.wheelRadius,
+      directionLocal: new CANNON.Vec3(0, -1, 0),
+      suspensionStiffness: 38,
+      suspensionRestLength: 0.32,
+      frictionSlip: 3.2 * grip,
+      dampingRelaxation: 2.6,
+      dampingCompression: 4.2,
+      maxSuspensionForce: 1e6,
+      rollInfluence: 0.02,
+      axleLocal: new CANNON.Vec3(-1, 0, 0),
+      chassisConnectionPointLocal: new CANNON.Vec3(),
+      maxSuspensionTravel: 0.32,
+      customSlidingRotationalSpeed: -30,
+      useCustomSlidingRotationalSpeed: true,
+    };
+    const vehicle = new CANNON.RaycastVehicle({
+      chassisBody: body,
+      indexRightAxis: 0,
+      indexUpAxis: 1,
+      indexForwardAxis: 2,
+    });
+    const y = -0.02;
+    // 0: AV gauche, 1: AV droite, 2: AR gauche, 3: AR droite
+    const pts = [
+      [-DIM.track, y, -DIM.wheelBase],
+      [DIM.track, y, -DIM.wheelBase],
+      [-DIM.track, y, DIM.wheelBase],
+      [DIM.track, y, DIM.wheelBase],
+    ];
+    for (const p of pts) {
+      wheelOpts.chassisConnectionPointLocal.set(p[0], p[1], p[2]);
+      vehicle.addWheel(wheelOpts);
+    }
+    this.baseFrontSlip = 3.2 * grip;
+    this.baseRearSlip = 3.2 * grip;
+    vehicle.addToWorld(world);
+    this.vehicle = vehicle;
+
+    this.steer = 0;
+    this.speed = 0; // m/s (signé, avant positif)
+    this.rpm = 900;
+    this.gear = 1;
+    this.nitro = 1; // 0..1
+    this.nitroActive = false;
+    this.wheelSpin = [0, 0, 0, 0];
+    this.groundContacts = 0;
+    this.lateralSpeed = 0;
+    this.throttle = 0;
+    this._tmp = new CANNON.Vec3();
+    this._fwd = new CANNON.Vec3();
+    this._right = new CANNON.Vec3();
+    this._up = new CANNON.Vec3();
+  }
+
+  place(x, y, z, yaw = 0) {
+    const b = this.body;
+    b.position.set(x, y, z);
+    b.quaternion.setFromEuler(0, yaw, 0);
+    b.velocity.set(0, 0, 0);
+    b.angularVelocity.set(0, 0, 0);
+    b.force.set(0, 0, 0);
+    b.torque.set(0, 0, 0);
+  }
+
+  remove() {
+    this.vehicle.removeFromWorld(this.world);
+  }
+
+  axes() {
+    const q = this.body.quaternion;
+    q.vmult(this._tmp.set(0, 0, -1), this._fwd);
+    q.vmult(this._tmp.set(1, 0, 0), this._right);
+    q.vmult(this._tmp.set(0, 1, 0), this._up);
+    return { fwd: this._fwd, right: this._right, up: this._up };
+  }
+
+  // input: { throttle, brake, steer (-1 gauche..1 droite), handbrake, nitro, pitch, roll }
+  update(input, dt) {
+    const b = this.body;
+    const v = this.vehicle;
+    const { fwd, right, up } = this.axes();
+    const vel = b.velocity;
+    const speed = vel.length();
+    this.speed = vel.dot(fwd);
+    this.lateralSpeed = vel.dot(right);
+
+    let contacts = 0;
+    for (const w of v.wheelInfos) if (w.isInContact) contacts++;
+    this.groundContacts = contacts;
+
+    // --- Direction : angle réduit avec la vitesse
+    const maxSteer = 0.58 / (1 + Math.abs(this.speed) / 22);
+    const target = -input.steer * maxSteer; // valeur positive = gauche
+    const rate = input.steer !== 0 ? 3.2 : 5.0;
+    this.steer += Math.max(-rate * dt, Math.min(rate * dt, target - this.steer));
+    v.setSteeringValue(this.steer, 0);
+    v.setSteeringValue(this.steer, 1);
+
+    // --- Moteur (puissance constante, limitée par l'adhérence)
+    const fwdSpeed = this.speed;
+    let drive = 0;
+    let brake = 0;
+    const nitroOn = input.nitro && this.nitro > 0.01 && input.throttle > 0;
+    this.nitroActive = nitroOn;
+    if (nitroOn) this.nitro = Math.max(0, this.nitro - dt * 0.22);
+    else this.nitro = Math.min(1, this.nitro + dt * 0.05);
+
+    const power = this.power * (nitroOn ? 1.6 : 1);
+    const tractionMax = this.mass * 9.82 * 1.25 * this.def.grip * (nitroOn ? 1.25 : 1);
+    if (input.throttle > 0) {
+      drive = Math.min(tractionMax, power / Math.max(Math.abs(fwdSpeed), 6)) * input.throttle;
+      if (fwdSpeed < -1) {
+        brake = 1;
+        drive = 0;
+      }
+    }
+    if (input.brake > 0) {
+      if (fwdSpeed > 1) {
+        brake = input.brake;
+      } else {
+        // marche arrière limitée à ~45 km/h
+        drive = fwdSpeed > -12.5 ? -this.mass * 4.5 * input.brake : 0;
+      }
+    }
+    this.throttle = Math.abs(drive) > 0 ? 1 : 0;
+
+    const awd = this.def.drive === 'AWD';
+    const perWheel = drive / (awd ? 4 : 2);
+    for (let i = 0; i < 4; i++) {
+      const isRear = i >= 2;
+      v.applyEngineForce(awd || isRear ? perWheel : 0, i);
+    }
+    // Frein : impulsion max par roue (N·s)
+    const brakeForce = this.mass * 9.82 * 1.15 / 4;
+    for (let i = 0; i < 4; i++) v.setBrake(brake * brakeForce * dt * 1.0, i);
+    if (brake === 0 && input.throttle === 0 && input.brake === 0) {
+      // frein moteur léger
+      for (let i = 0; i < 4; i++) v.setBrake(this.mass * 0.6 / 4 * dt, i);
+    }
+    // Frein à main : bloque l'arrière et réduit l'adhérence arrière (drift)
+    const hb = input.handbrake ? 1 : 0;
+    v.wheelInfos[2].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1);
+    v.wheelInfos[3].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1);
+    if (hb) {
+      v.setBrake(this.mass * 9.82 * 0.6 / 2 * dt, 2);
+      v.setBrake(this.mass * 9.82 * 0.6 / 2 * dt, 3);
+      v.applyEngineForce(0, 2);
+      v.applyEngineForce(0, 3);
+    }
+
+    // --- Aérodynamique : traînée + appui
+    const dragMag = this.dragK * speed * speed + (contacts > 0 ? this.mass * 0.12 : 0);
+    if (speed > 0.1) {
+      this._tmp.copy(vel);
+      this._tmp.scale(-dragMag / speed, this._tmp);
+      b.applyForce(this._tmp);
+    }
+    if (contacts > 0) {
+      const down = 0.9 * speed * speed * this.def.grip; // appui aéro
+      b.applyForce(this._tmp.set(-up.x * down, -up.y * down, -up.z * down));
+    }
+
+    // --- Contrôle en l'air (petites corrections pour les cascades)
+    if (contacts === 0) {
+      const k = 2.4 * this.mass;
+      const pitch = input.pitch || 0;
+      const roll = input.roll || 0;
+      const yawIn = input.yawAir || 0;
+      if (pitch || roll || yawIn) {
+        const t = this._tmp.set(
+          right.x * pitch * k + fwd.x * roll * k + up.x * yawIn * k,
+          right.y * pitch * k + fwd.y * roll * k + up.y * yawIn * k,
+          right.z * pitch * k + fwd.z * roll * k + up.z * yawIn * k,
+        );
+        b.torque.vadd(t, b.torque);
+      }
+    } else if (contacts >= 2) {
+      // Stabilisation anti-tonneau au sol
+      const av = b.angularVelocity;
+      const rollRate = av.dot(fwd);
+      const k = -rollRate * this.mass * 0.6;
+      b.torque.vadd(this._tmp.set(fwd.x * k, fwd.y * k, fwd.z * k), b.torque);
+    }
+
+    // --- Boîte de vitesses simulée (pour le son et l'affichage)
+    const ratio = Math.abs(fwdSpeed) / this.topSpeed;
+    const gears = [0, 0.16, 0.3, 0.44, 0.58, 0.72, 0.86, 1.01];
+    let g = 1;
+    while (g < 7 && ratio > gears[g]) g++;
+    this.gear = fwdSpeed < -0.5 && input.brake > 0 ? -1 : g;
+    const lo = gears[g - 1];
+    const hi = gears[g];
+    let frac = (ratio - lo) / (hi - lo);
+    if (contacts === 0 && input.throttle) frac = Math.min(1, frac + 0.4);
+    const targetRpm = 1000 + Math.max(0, Math.min(1, frac)) * 7000 + (input.throttle ? 400 : 0);
+    this.rpm += (targetRpm - this.rpm) * Math.min(1, dt * 8);
+
+    // rotation des roues (visuel)
+    for (let i = 0; i < 4; i++) {
+      const w = v.wheelInfos[i];
+      let s = fwdSpeed;
+      if (w.sliding && w.engineForce !== 0) s += Math.sign(w.engineForce) * 12;
+      if (w.brake > Math.abs(w.engineForce) && hb && i >= 2) s = 0;
+      this.wheelSpin[i] += (s / DIM.wheelRadius) * dt;
+    }
+  }
+
+  isSliding() {
+    return this.groundContacts >= 3 && Math.abs(this.lateralSpeed) > 4.5 && Math.abs(this.speed) > 8;
+  }
+}

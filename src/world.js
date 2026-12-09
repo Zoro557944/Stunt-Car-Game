@@ -1,0 +1,522 @@
+// Construction de l'open world : ville + parc à bosses, aéroport à rampes, stunt park,
+// champ de terre, collines, campagne avec arbres et autoroute périphérique.
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+import { Builder, DIRS, mulberry32 } from './builder.js';
+import { makeTextures, facadeTexture } from './textures.js';
+
+export const MAP_HALF = 1150;
+
+export const ZONES = [
+  { id: 'park', name: 'Parc central', x0: -63, x1: 63, z0: -63, z1: 63 },
+  { id: 'city', name: 'Ville', x0: -285, x1: 285, z0: -285, z1: 285 },
+  { id: 'airport', name: 'Aéroport', x0: -650, x1: 650, z0: -930, z1: -555 },
+  { id: 'stunt', name: 'Stunt Park', x0: 570, x1: 930, z0: -180, z1: 180 },
+  { id: 'dirt', name: 'Champ de terre', x0: -930, x1: -570, z0: -180, z1: 180 },
+  { id: 'hills', name: 'Collines', x0: -350, x1: 350, z0: 640, z1: 1000 },
+];
+
+export function zoneAt(x, z) {
+  for (const zn of ZONES) if (x >= zn.x0 && x <= zn.x1 && z >= zn.z0 && z <= zn.z1) return zn;
+  return { id: 'country', name: 'Campagne' };
+}
+
+export const SPAWNS = [
+  { id: 'city', name: 'Ville', x: 70, z: 200, yaw: 0 },
+  { id: 'park', name: 'Parc central', x: 0, z: 58, yaw: 0 },
+  { id: 'airport', name: 'Aéroport', x: -560, z: -700, yaw: DIRS.E },
+  { id: 'stunt', name: 'Stunt Park', x: 640, z: 175, yaw: 0 },
+  { id: 'mega', name: 'Méga tremplin', x: 880, z: 200, yaw: 0 },
+  { id: 'dirt', name: 'Champ de terre', x: -560, z: 0, yaw: DIRS.W },
+  { id: 'hills', name: 'Collines', x: 0, z: 630, yaw: DIRS.S },
+];
+
+export function buildWorld(scene, world, groundMat) {
+  const T = makeTextures();
+  const B = new Builder(scene, world, groundMat);
+  const rnd = mulberry32(20261209);
+  const R = (a, b) => a + rnd() * (b - a);
+  const stars = [];
+  const lamb = (opts) => new THREE.MeshLambertMaterial(opts);
+  const std = (opts) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.0, ...opts });
+
+  const M = {
+    grass: lamb({ map: T.grass }),
+    park: lamb({ map: T.parkGrass }),
+    hill: lamb({ map: T.grass, color: '#cfe8b0' }),
+    asphalt: lamb({ map: T.asphalt }),
+    road: lamb({ map: T.road, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    concrete: lamb({ map: T.concrete, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    concreteSolid: lamb({ map: T.concrete }),
+    dirt: lamb({ map: T.dirt, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    dirtSolid: lamb({ map: T.dirt }),
+    roof: lamb({ map: T.concrete, color: '#8d8f93' }),
+    ramp: std({ map: T.ramp, color: '#ffffff' }),
+    rampRed: std({ map: T.ramp, color: '#ff7a5c' }),
+    rampBlue: std({ map: T.ramp, color: '#7fb8ff' }),
+    runway: lamb({ map: T.runway, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    white: lamb({ color: '#f1f1f1' }),
+    glass: std({ color: '#5b8fb8', roughness: 0.2, metalness: 0.4 }),
+    trunk: lamb({ color: '#6b4a2b' }),
+    leaves: lamb({ color: '#2f7d32' }),
+    leaves2: lamb({ color: '#3f9a3a' }),
+    rock: lamb({ color: '#7b7d80' }),
+    snow: lamb({ color: '#f5f7fa' }),
+  };
+  const facades = [
+    facadeTexture('#c9c3b8', '#36506b', 0),
+    facadeTexture('#8e9aa6', '#1e3348', 1),
+    facadeTexture('#2b3d52', '#5c87b0', 2),
+    facadeTexture('#b5654a', '#2c3e50', 0),
+    facadeTexture('#e0dccf', '#4a6a85', 1),
+    facadeTexture('#6b7078', '#8fb3d1', 2),
+    facadeTexture('#d9c7a0', '#3b4f63', 0),
+  ].map((t) => lamb({ map: t }));
+  const bMat = (i) => [facades[i], facades[i], M.roof, M.roof, facades[i], facades[i]];
+
+  function building(x, z, w, d, h, style, tag, y = 0) {
+    const r = B.box({ x, z, y, w, h, d, mat: bMat(style % facades.length), tag: tag || { kind: 'roof', id: 'building', name: 'Immeuble' }, uvScale: 12, mapColor: '#8a8f99' });
+    return r;
+  }
+  // Rampe de réception : pente descendante + dos incliné (pas de mur vertical si on saute trop court)
+  const DV = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+  const OPP = { N: 'S', S: 'N', E: 'W', W: 'E' };
+  function landingRamp({ x, z, w, L, h, dir, mat }) {
+    B.wedge({ x, z, w, L, h, rot: DIRS[dir], mat });
+    const Lb = h * 2.2;
+    const [dx, dz] = DV[dir];
+    const off = L / 2 + Lb / 2;
+    B.wedge({ x: x + dx * off, z: z + dz * off, w, L: Lb, h, rot: DIRS[OPP[dir]], mat });
+  }
+  const kicker = (x, z, dir, opts = {}) =>
+    B.wedge({ x, z, y: opts.y || 0, w: opts.w || 8, L: opts.L || 8, h: opts.h || 1.6, rot: DIRS[dir], mat: opts.mat || M.ramp });
+
+  // ---------------- Sol ----------------
+  const groundBody = new CANNON.Body({ mass: 0, material: groundMat });
+  groundBody.addShape(new CANNON.Plane());
+  groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+  groundBody.userData = { kind: 'ground' };
+  world.addBody(groundBody);
+  {
+    const geo = new THREE.PlaneGeometry(4200, 4200).rotateX(-Math.PI / 2);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 4200 / 8, uv.getY(i) * 4200 / 8);
+    const g = new THREE.Mesh(geo, M.grass);
+    g.receiveShadow = true;
+    scene.add(g);
+  }
+  // Murs invisibles en bord de carte
+  for (const [x, z, w, d] of [
+    [0, -MAP_HALF, MAP_HALF * 2, 4],
+    [0, MAP_HALF, MAP_HALF * 2, 4],
+    [-MAP_HALF, 0, 4, MAP_HALF * 2],
+    [MAP_HALF, 0, 4, MAP_HALF * 2],
+  ]) {
+    const b = new CANNON.Body({ mass: 0, material: groundMat });
+    b.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, 30, d / 2)));
+    b.position.set(x, 30, z);
+    world.addBody(b);
+  }
+
+  // ---------------- Routes principales ----------------
+  const RW = 16;
+  const roads = [
+    [-1050, -1050, 1050, -1050],
+    [-1050, 1050, 1050, 1050],
+    [-1050, -1050, -1050, 1050],
+    [1050, -1050, 1050, 1050],
+    [-1050, 0, -930, 0],
+    [-570, 0, -277, 0],
+    [277, 0, 570, 0],
+    [930, 0, 1050, 0],
+    [0, -1050, 0, -930],
+    [0, -555, 0, -277],
+    [0, 277, 0, 640],
+    [0, 1000, 0, 1050],
+  ];
+  for (const r of roads) B.road(r[0], r[1], r[2], r[3], RW, M.road);
+  // petits tremplins le long des routes
+  for (const [x, z, dir] of [
+    [-420, 10, 'W'], [420, -10, 'E'], [-10, -420, 'N'], [10, 420, 'S'],
+    [-1050, -500, 'N'], [-1050, 500, 'S'], [1050, 500, 'N'], [1050, -500, 'S'],
+    [-500, -1050, 'E'], [500, 1050, 'W'], [500, -1050, 'W'], [-500, 1050, 'E'],
+  ]) kicker(x, z, dir, { w: 8, L: 10, h: 2 });
+
+  // ---------------- VILLE ----------------
+  B.ground({ x: 0, z: 0, w: 570, d: 570, mat: M.concrete, y: 0.02, mapColor: '#9a9ca0' });
+  const RP = [-270, -170, -70, 70, 170, 270];
+  for (const p of RP) {
+    B.road(p, -277, p, 277, 14, M.road, 0.06);
+    B.road(-277, p, 277, p, 14, M.road, 0.07);
+  }
+  const bands = [[-270, -170], [-170, -70], [-70, 70], [70, 170], [170, 270]];
+  let style = 0;
+  for (let i = 0; i < 5; i++) {
+    for (let j = 0; j < 5; j++) {
+      const [x0, x1] = bands[i];
+      const [z0, z1] = bands[j];
+      if (i === 2 && j === 2) continue; // parc
+      if (i === 2 && j === 1) continue; // parcours sur les toits
+      if (i === 1 && j === 3) continue; // parking
+      const ix0 = x0 + 11;
+      const ix1 = x1 - 11;
+      const iz0 = z0 + 11;
+      const iz1 = z1 - 11;
+      const nx = ix1 - ix0 > 100 ? 3 : 2;
+      const nz = iz1 - iz0 > 100 ? 3 : 2;
+      const lw = (ix1 - ix0) / nx;
+      const ld = (iz1 - iz0) / nz;
+      const distC = Math.hypot((x0 + x1) / 2, (z0 + z1) / 2);
+      for (let a = 0; a < nx; a++) {
+        for (let b = 0; b < nz; b++) {
+          const cx = ix0 + lw * (a + 0.5);
+          const cz = iz0 + ld * (b + 0.5);
+          const w = lw - R(4, 9);
+          const d = ld - R(4, 9);
+          style++;
+          // Quelques petits immeubles accessibles par une rampe
+          const lowRamp = (a === 0 || a === nx - 1) && rnd() < 0.22;
+          if (lowRamp) {
+            const h = R(5, 7);
+            const fromWest = a === 0;
+            const L = 17;
+            const bw = w - L;
+            const bx = fromWest ? cx + L / 2 : cx - L / 2;
+            building(bx, cz, bw, d, h, style, { kind: 'roof', id: 'lowbuilding', name: 'Petit immeuble' });
+            B.wedge({ x: fromWest ? cx - w / 2 + L / 2 : cx + w / 2 - L / 2, z: cz, w: Math.min(10, d), L, h, rot: fromWest ? DIRS.E : DIRS.W, mat: M.rampBlue });
+            kicker(bx + (fromWest ? bw / 2 - 3 : -bw / 2 + 3), cz, fromWest ? 'E' : 'W', { y: h, w: 7, L: 6, h: 1.2 });
+            if (rnd() < 0.5) stars.push([bx, h + 1.6, cz]);
+            continue;
+          }
+          const tall = Math.max(0, 1 - distC / 420);
+          const h = 10 + Math.pow(rnd(), 1.6) * (30 + tall * 80);
+          building(cx, cz, w, d, h, style);
+        }
+      }
+    }
+  }
+
+  // --- Parc central avec bosses ---
+  B.ground({ x: 0, z: 0, w: 126, d: 126, mat: M.park, y: 0.05, mapColor: '#5da13e' });
+  B.bump({ x: 0, z: 0, r: 24, h: 5.5, mat: M.hill, mapColor: '#4f9a35' });
+  stars.push([0, 7.5, 0]);
+  const parkBumps = [
+    [-38, -38, 10, 2.2], [38, -38, 12, 2.8], [-38, 38, 11, 2.4], [38, 38, 9, 1.8],
+    [0, -45, 8, 1.4], [0, 45, 8, 1.6], [-45, 0, 7, 1.3], [45, 0, 7, 1.2],
+    [-22, -52, 5, 0.8], [22, -52, 5, 0.9], [-52, 22, 5, 0.8], [52, -22, 5, 1.0],
+    [-25, 28, 4, 0.6], [26, -26, 4, 0.7], [-28, -20, 4, 0.6], [24, 24, 4, 0.7],
+    [52, 52, 6, 1.2], [-52, -52, 6, 1.1], [52, -52, 6, 1.3], [-52, 52, 6, 1.0],
+  ];
+  for (const [x, z, r, h] of parkBumps) B.bump({ x, z, r, h, mat: M.hill, mapColor: '#4f9a35' });
+  kicker(-30, 0, 'E', { w: 6, L: 7, h: 1.4 });
+  kicker(30, 0, 'W', { w: 6, L: 7, h: 1.4 });
+  kicker(0, 28, 'N', { w: 6, L: 7, h: 1.4 });
+  kicker(0, -28, 'S', { w: 6, L: 7, h: 1.4 });
+
+  // --- Parcours sur les toits (bloc nord du parc) ---
+  {
+    const z = -120;
+    B.wedge({ x: -43, z, w: 14, L: 34, h: 9, rot: DIRS.E, mat: M.rampRed });
+    building(-14, z, 24, 30, 9, 2, { kind: 'roof', id: 'rooftopA', name: 'Toit A' });
+    kicker(-5, z, 'E', { y: 9, w: 10, L: 6, h: 1.3 });
+    building(22, z, 24, 30, 9, 4, { kind: 'roof', id: 'rooftopB', name: 'Toit B' });
+    kicker(31, z, 'E', { y: 9, w: 10, L: 6, h: 1.3 });
+    building(52, z, 16, 30, 6, 1, { kind: 'roof', id: 'rooftopC', name: 'Toit C' });
+    stars.push([22, 10.6, z]);
+    // immeubles décoratifs autour
+    building(-30, -152, 50, 14, 22, 5);
+    building(30, -152, 50, 14, 30, 3);
+    building(-30, -88, 50, 12, 14, 6);
+    building(30, -88, 50, 12, 18, 0);
+  }
+
+  // --- Parking à étages ---
+  {
+    building(-120, 130, 60, 60, 7, 1, { kind: 'roof', id: 'parking', name: 'Parking (niveau 1)' });
+    B.wedge({ x: -135, z: 89, w: 12, L: 22, h: 7, rot: DIRS.S, mat: M.rampBlue });
+    building(-135, 145, 30, 30, 6, 4, { kind: 'roof', id: 'parkingTop', name: 'Parking (sommet)' }, 7);
+    B.wedge({ x: -135, z: 119, y: 7, w: 12, L: 22, h: 6, rot: DIRS.S, mat: M.rampBlue });
+    kicker(-123, 145, 'E', { y: 13, w: 8, L: 6, h: 1.3 });
+    stars.push([-135, 14.6, 150]);
+    building(-100, 100, 16, 30, 6, 2, { kind: 'roof', id: 'lowbuilding', name: 'Petit immeuble' }, 0);
+  }
+
+  // ---------------- AÉROPORT ----------------
+  B.ground({ x: 0, z: -742, w: 1300, d: 375, mat: M.concrete, y: 0.02, mapColor: '#a9abaa' });
+  {
+    // piste principale
+    const geo = new THREE.PlaneGeometry(1240, 60).rotateX(-Math.PI / 2);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (1240 / 64));
+    B.mesh(geo, M.runway, 0, 0.06, -820, 0, false);
+    B.map.push({ t: 'rect', x: 0, z: -820, w: 1240, d: 60, rot: 0, c: '#44474c', ground: true });
+    B.road(-600, -720, 600, -720, 24, M.road, 0.07);
+    B.road(-500, -720, -500, -790, 18, M.road, 0.065);
+    B.road(500, -720, 500, -790, 18, M.road, 0.065);
+  }
+  // Terminal + rampes vers le toit
+  building(0, -582, 400, 34, 14, 2, { kind: 'roof', id: 'terminal', name: "Toit du terminal" });
+  B.wedge({ x: -120, z: -624, w: 14, L: 50, h: 14, rot: DIRS.S, mat: M.ramp });
+  B.wedge({ x: 120, z: -624, w: 14, L: 50, h: 14, rot: DIRS.S, mat: M.ramp });
+  kicker(0, -572, 'S', { y: 14, w: 12, L: 7, h: 1.5 });
+  kicker(194, -582, 'E', { y: 14, w: 12, L: 8, h: 1.6 });
+  kicker(-194, -582, 'W', { y: 14, w: 12, L: 8, h: 1.6 });
+  stars.push([-160, 15.6, -582], [160, 15.6, -582]);
+  // Hangars (toits en escalier)
+  const hangars = [
+    [255, 12],
+    [335, 10],
+    [415, 8],
+  ];
+  hangars.forEach(([x, h], i) => {
+    building(x, -585, 60, 50, h, 0, { kind: 'roof', id: 'hangar', name: `Toit du hangar ${i + 1}` });
+    B.box({ x, z: -609.6, w: 44, h: h * 0.8, d: 1, mat: M.white, collide: false });
+    if (i < 2) kicker(x + 27, -585, 'E', { y: h, w: 12, L: 6, h: 1.2 });
+  });
+  stars.push([335, 11.6, -585]);
+  B.wedge({ x: 465, z: -585, w: 14, L: 40, h: 8, rot: DIRS.W, mat: M.ramp });
+  // Tour de contrôle
+  B.box({ x: -300, z: -585, w: 10, d: 10, h: 32, mat: M.concreteSolid, mapColor: '#777' });
+  B.box({ x: -300, z: -585, y: 32, w: 16, d: 16, h: 6, mat: M.glass, tag: { kind: 'roof', id: 'tower', name: 'Tour de contrôle' } });
+  B.box({ x: -300, z: -585, y: 38, w: 17, d: 17, h: 0.8, mat: M.roof, tag: { kind: 'roof', id: 'tower', name: 'Tour de contrôle' } });
+
+  // Avions
+  function airplane(x, z, rot) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 34, 16).rotateX(Math.PI / 2), M.white);
+    body.position.y = 3.6;
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(2.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), M.white);
+    nose.position.set(0, 3.6, -17);
+    const tailc = new THREE.Mesh(new THREE.ConeGeometry(2.3, 7, 16).rotateX(Math.PI / 2), M.white);
+    tailc.position.set(0, 3.6, 20.5);
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(34, 0.5, 6), M.white);
+    wing.position.set(0, 2.6, 1);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, 5), new THREE.MeshLambertMaterial({ color: '#1f4fd1' }));
+    fin.position.set(0, 8, 20);
+    const stab = new THREE.Mesh(new THREE.BoxGeometry(12, 0.4, 3), M.white);
+    stab.position.set(0, 4.5, 21);
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(2.33, 2.33, 30, 16, 1, true, -0.3, 0.6).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#1f4fd1', side: THREE.DoubleSide }));
+    stripe.position.y = 3.6;
+    stripe.rotation.z = Math.PI / 2;
+    g.add(body, nose, tailc, wing, fin, stab, stripe);
+    for (const s of [-8, 8]) {
+      const eng = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 4, 12).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#9aa0a8' }));
+      eng.position.set(s, 1.6, -1);
+      g.add(eng);
+    }
+    g.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
+    g.position.set(x, 0, z);
+    g.rotation.y = rot;
+    scene.add(g);
+    const tag = { kind: 'roof', id: 'plane', name: "Sur l'avion" };
+    const b = new CANNON.Body({ mass: 0, material: groundMat });
+    b.addShape(new CANNON.Box(new CANNON.Vec3(2.2, 2.2, 19)), new CANNON.Vec3(0, 3.6, 1));
+    b.addShape(new CANNON.Box(new CANNON.Vec3(17, 0.3, 3)), new CANNON.Vec3(0, 2.6, 1));
+    b.addShape(new CANNON.Box(new CANNON.Vec3(0.3, 3.5, 2.5)), new CANNON.Vec3(0, 8, 20));
+    b.position.set(x, 0, z);
+    b.quaternion.setFromEuler(0, rot, 0);
+    b.userData = tag;
+    world.addBody(b);
+    B.map.push({ t: 'rect', x, z, w: 6, d: 40, rot, c: '#ffffff' });
+    B.map.push({ t: 'rect', x, z, w: 34, d: 6, rot, c: '#ffffff' });
+  }
+  airplane(-430, -650, Math.PI / 2);
+  B.wedge({ x: -394, z: -650, w: 12, L: 18, h: 5, rot: DIRS.W, mat: M.rampRed });
+  landingRamp({ x: -489, z: -650, w: 12, L: 18, h: 5, dir: 'E', mat: M.rampRed });
+  stars.push([-430, 13, -650]);
+  airplane(-200, -660, 0);
+  airplane(560, -650, Math.PI);
+  // Sauts sur la piste (dans le sens est)
+  B.wedge({ x: -300, z: -820, w: 16, L: 24, h: 4, rot: DIRS.E, mat: M.ramp });
+  landingRamp({ x: -222, z: -820, w: 16, L: 24, h: 4, dir: 'W', mat: M.ramp });
+  B.wedge({ x: 20, z: -820, w: 20, L: 40, h: 8, rot: DIRS.E, mat: M.ramp });
+  landingRamp({ x: 140, z: -820, w: 20, L: 40, h: 8, dir: 'W', mat: M.ramp });
+  B.wedge({ x: 400, z: -820, w: 24, L: 70, h: 16, rot: DIRS.E, mat: M.rampRed });
+  stars.push([95, 17, -820], [560, 30, -820]);
+  // Parc à conteneurs
+  {
+    const cols = ['#c0392b', '#2980b9', '#27ae60', '#f39c12', '#8e44ad', '#16a085'];
+    const cMats = cols.map((c) => lamb({ color: c }));
+    const tag = { kind: 'roof', id: 'container', name: 'Conteneurs' };
+    for (let k = 0; k < 6; k++) {
+      const x = 240 + k * 2.6;
+      B.box({ x, z: -890, w: 2.5, h: 2.6, d: 12, mat: cMats[k % 6], tag, mapColor: cols[k % 6] });
+      B.box({ x, z: -890, y: 2.6, w: 2.5, h: 2.6, d: 12, mat: cMats[(k + 2) % 6], tag });
+    }
+    B.wedge({ x: 222.5, z: -890, w: 10, L: 20, h: 5.2, rot: DIRS.E, mat: M.ramp });
+    kicker(250.5, -890, 'E', { y: 5.2, w: 8, L: 5, h: 1 });
+    for (let k = 0; k < 6; k++) {
+      const x = 285 + k * 2.6;
+      B.box({ x, z: -890, w: 2.5, h: 2.6, d: 12, mat: cMats[(k + 3) % 6], tag, mapColor: cols[(k + 3) % 6] });
+      B.box({ x, z: -890, y: 2.6, w: 2.5, h: 2.6, d: 12, mat: cMats[(k + 1) % 6], tag });
+      B.box({ x, z: -890, y: 5.2, w: 2.5, h: 2.6, d: 12, mat: cMats[(k + 4) % 6], tag });
+    }
+    stars.push([292, 9.5, -890]);
+  }
+
+  // ---------------- STUNT PARK ----------------
+  B.ground({ x: 750, z: 0, w: 360, d: 360, mat: M.concrete, y: 0.03, mapColor: '#b8bab8' });
+  // Méga tremplin : montée -> plateforme 30 m -> descente -> kicker
+  B.wedge({ x: 880, z: 110, w: 16, L: 120, h: 30, rot: DIRS.N, mat: M.rampRed });
+  B.box({ x: 880, z: 40, w: 16, d: 20, h: 30, mat: M.concreteSolid, tag: { kind: 'roof', id: 'megatower', name: 'Sommet du méga tremplin' }, mapColor: '#666' });
+  B.wedge({ x: 880, z: 0, w: 16, L: 60, h: 30, rot: DIRS.S, mat: M.rampRed });
+  B.wedge({ x: 880, z: -50, w: 16, L: 20, h: 7, rot: DIRS.N, mat: M.ramp });
+  stars.push([880, 31.6, 40], [880, 40, -140]);
+  // Saut au-dessus des bus
+  B.wedge({ x: 650, z: 140, w: 12, L: 20, h: 4, rot: DIRS.N, mat: M.ramp });
+  {
+    const busMat = lamb({ color: '#f2c200' });
+    for (let k = 0; k < 6; k++) B.box({ x: 650, z: 118 - k * 3.2, w: 12, d: 2.8, h: 3.4, mat: busMat, tag: { kind: 'roof', id: 'bus', name: 'Toit des bus' }, mapColor: '#f2c200' });
+  }
+  landingRamp({ x: 650, z: 70, w: 12, L: 20, h: 4, dir: 'S', mat: M.ramp });
+  // Saut sur un bâtiment
+  B.wedge({ x: 760, z: 155, w: 14, L: 30, h: 8, rot: DIRS.N, mat: M.rampBlue });
+  building(760, 110, 22, 40, 7, 4, { kind: 'roof', id: 'stuntbuilding', name: 'Bâtiment du Stunt Park' });
+  kicker(760, 93, 'N', { y: 7, w: 10, L: 6, h: 1.3 });
+  stars.push([760, 8.6, 110]);
+  // Table pyramide
+  B.box({ x: 760, z: -80, w: 18, d: 18, h: 4, mat: M.concreteSolid, tag: { kind: 'roof', id: 'table', name: 'Table' }, mapColor: '#888' });
+  B.wedge({ x: 760, z: -63, w: 18, L: 16, h: 4, rot: DIRS.N, mat: M.ramp });
+  B.wedge({ x: 760, z: -97, w: 18, L: 16, h: 4, rot: DIRS.S, mat: M.ramp });
+  B.wedge({ x: 743, z: -80, w: 18, L: 16, h: 4, rot: DIRS.E, mat: M.ramp });
+  B.wedge({ x: 777, z: -80, w: 18, L: 16, h: 4, rot: DIRS.W, mat: M.ramp });
+  // Champ de kickers
+  {
+    const dirs = ['N', 'E', 'S', 'W'];
+    for (let a = 0; a < 4; a++) {
+      for (let b = 0; b < 4; b++) {
+        const size = (a + b) % 3;
+        const h = [1.5, 2.8, 4.5][size];
+        const L = [7, 12, 18][size];
+        kicker(605 + a * 34, -160 + b * 34, dirs[(a + b) % 4], { w: 8, L, h, mat: size === 2 ? M.rampRed : M.ramp });
+      }
+    }
+  }
+  // Quarter pipes (bord ouest)
+  for (const z of [-30, 0, 30]) B.wedge({ x: 576, z, w: 12, L: 7, h: 6, rot: DIRS.W, mat: M.rampBlue });
+  // Tremplins en vis-à-vis (saut par-dessus un trou)
+  B.wedge({ x: 700, z: -5, w: 10, L: 16, h: 4, rot: DIRS.E, mat: M.ramp });
+  landingRamp({ x: 800, z: -5, w: 10, L: 16, h: 4, dir: 'W', mat: M.ramp });
+  stars.push([750, 12, -5]);
+
+  // ---------------- CHAMP DE TERRE ----------------
+  B.ground({ x: -750, z: 0, w: 360, d: 360, mat: M.dirt, y: 0.03, mapColor: '#8a5a33' });
+  // sections rythmiques
+  for (let row = 0; row < 4; row++) {
+    const z = -140 + row * 30;
+    for (let k = 0; k < 8; k++) B.bump({ x: -900 + k * 17, z, r: 6.5, h: 1.6 + (row % 2) * 0.6, mat: M.dirtSolid });
+  }
+  // dunes
+  const dunes = [
+    [-660, -120, 30, 8], [-640, 60, 26, 6], [-820, 90, 34, 9], [-700, 140, 20, 5], [-860, -30, 18, 4],
+  ];
+  for (const [x, z, r, h] of dunes) B.bump({ x, z, r, h, mat: M.dirtSolid, mapColor: '#6f4524' });
+  stars.push([-820, 11, 90], [-660, 10, -120]);
+  // grosses bosses de terre aléatoires
+  for (let k = 0; k < 40; k++) {
+    const x = R(-920, -580);
+    const z = R(-170, 170);
+    if (Math.abs(z) < 12) continue;
+    B.bump({ x, z, r: R(3, 9), h: R(0.6, 2.6), mat: M.dirtSolid });
+  }
+  // tremplins de terre
+  B.wedge({ x: -620, z: 0, w: 10, L: 16, h: 4.5, rot: DIRS.W, mat: M.dirtSolid, mapColor: '#6f4524' });
+  landingRamp({ x: -700, z: 0, w: 10, L: 16, h: 4.5, dir: 'E', mat: M.dirtSolid });
+  B.wedge({ x: -780, z: 0, w: 12, L: 24, h: 7, rot: DIRS.W, mat: M.dirtSolid, mapColor: '#6f4524' });
+  landingRamp({ x: -890, z: 0, w: 12, L: 24, h: 7, dir: 'E', mat: M.dirtSolid });
+  stars.push([-840, 16, 0]);
+
+  // ---------------- COLLINES ----------------
+  const hills = [
+    [-220, 760, 70, 14], [-60, 880, 90, 22], [150, 760, 60, 12], [240, 900, 70, 16], [-250, 940, 50, 10], [60, 700, 30, 5],
+  ];
+  for (const [x, z, r, h] of hills) B.bump({ x, z, r, h, mat: M.hill, mapColor: '#3d7d2a' });
+  stars.push([-60, 24, 880], [240, 18, 900], [-220, 16, 760]);
+  kicker(-130, 690, 'W', { w: 10, L: 14, h: 3.5 });
+  kicker(140, 660, 'E', { w: 10, L: 14, h: 3.5 });
+  kicker(60, 975, 'E', { w: 10, L: 16, h: 4.5, mat: M.rampRed });
+
+  // ---------------- CAMPAGNE : bosses + arbres ----------------
+  const inZone = (x, z, m = 10) =>
+    ZONES.some((zn) => x > zn.x0 - m && x < zn.x1 + m && z > zn.z0 - m && z < zn.z1 + m);
+  const nearRoad = (x, z) =>
+    Math.abs(z) < 16 || Math.abs(x) < 16 || Math.abs(Math.abs(x) - 1050) < 16 || Math.abs(Math.abs(z) - 1050) < 16;
+  for (let k = 0; k < 140; k++) {
+    const x = R(-1120, 1120);
+    const z = R(-1120, 1120);
+    const r = R(6, 22);
+    if (inZone(x, z, r + 5) || nearRoad(x, z)) continue;
+    if (Math.abs(Math.abs(x) - 1050) < r + 12 || Math.abs(Math.abs(z) - 1050) < r + 12 || Math.abs(x) < r + 12 || Math.abs(z) < r + 12) continue;
+    B.bump({ x, z, r, h: R(0.8, Math.min(5, r * 0.22)), mat: M.hill });
+  }
+  // Arbres (instancés)
+  const treePos = [];
+  for (let k = 0; k < 700 && treePos.length < 420; k++) {
+    const x = R(-1130, 1130);
+    const z = R(-1130, 1130);
+    if (inZone(x, z, 6) || nearRoad(x, z)) continue;
+    if (Math.abs(Math.abs(x) - 1050) < 14 || Math.abs(Math.abs(z) - 1050) < 14) continue;
+    treePos.push([x, z, R(0.8, 1.4)]);
+  }
+  // arbres du parc
+  for (let k = 0; k < 18; k++) {
+    const a = (k / 18) * Math.PI * 2;
+    treePos.push([Math.cos(a) * 58, Math.sin(a) * 58, 0.8]);
+  }
+  {
+    const trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 4, 6).translate(0, 2, 0);
+    const leafGeo = new THREE.ConeGeometry(2.8, 7, 7).translate(0, 7, 0);
+    const leafGeo2 = new THREE.IcosahedronGeometry(3, 0).translate(0, 6.2, 0);
+    const trunks = new THREE.InstancedMesh(trunkGeo, M.trunk, treePos.length);
+    const leaves = new THREE.InstancedMesh(leafGeo, M.leaves, treePos.length);
+    const leaves2 = new THREE.InstancedMesh(leafGeo2, M.leaves2, treePos.length);
+    const m4 = new THREE.Matrix4();
+    const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+    treePos.forEach(([x, z, s], i) => {
+      m4.makeScale(s, s, s).setPosition(x, 0, z);
+      trunks.setMatrixAt(i, m4);
+      const round = i % 3 === 0;
+      leaves.setMatrixAt(i, round ? hidden : m4);
+      leaves2.setMatrixAt(i, round ? m4 : hidden);
+      const b = new CANNON.Body({ mass: 0, material: groundMat });
+      b.addShape(new CANNON.Box(new CANNON.Vec3(0.45 * s, 3, 0.45 * s)));
+      b.position.set(x, 3, z);
+      b.userData = { kind: 'tree' };
+      world.addBody(b);
+    });
+    for (const im of [trunks, leaves, leaves2]) {
+      im.castShadow = true;
+      im.receiveShadow = true;
+      scene.add(im);
+    }
+    B.trees = treePos;
+  }
+  // Montagnes en bordure (décor)
+  {
+    const geo = new THREE.ConeGeometry(1, 1, 7);
+    const n = 60;
+    const im = new THREE.InstancedMesh(geo, M.rock, n);
+    const im2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), M.snow, n);
+    const m4 = new THREE.Matrix4();
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const rr = R(1400, 1650);
+      const h = R(180, 380);
+      const r = R(160, 260);
+      const x = Math.cos(a) * rr;
+      const z = Math.sin(a) * rr;
+      m4.makeScale(r, h, r).setPosition(x, h / 2 - 5, z);
+      im.setMatrixAt(k, m4);
+      m4.makeScale(r * 0.3, h * 0.3, r * 0.3).setPosition(x, h - 5 - h * 0.15 + 0.5, z);
+      im2.setMatrixAt(k, m4);
+    }
+    scene.add(im, im2);
+  }
+
+  return { builder: B, stars, map: B.map, trees: B.trees };
+}

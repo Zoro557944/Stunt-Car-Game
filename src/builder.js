@@ -1,0 +1,172 @@
+// Outils pour construire le monde : chaque élément = mesh Three.js + corps physique cannon-es.
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// UV planaires en coordonnées "monde" (1 unité de texture = scale mètres)
+export function planarUV(geo, scale = 4) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const pos = g.attributes.position;
+  g.computeVertexNormals();
+  const nor = g.attributes.normal;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i += 3) {
+    // normale de la face (moyenne)
+    const nx = Math.abs(nor.getX(i) + nor.getX(i + 1) + nor.getX(i + 2));
+    const ny = Math.abs(nor.getY(i) + nor.getY(i + 1) + nor.getY(i + 2));
+    const nz = Math.abs(nor.getZ(i) + nor.getZ(i + 1) + nor.getZ(i + 2));
+    for (let k = 0; k < 3; k++) {
+      const x = pos.getX(i + k);
+      const y = pos.getY(i + k);
+      const z = pos.getZ(i + k);
+      let u;
+      let v;
+      if (ny >= nx && ny >= nz) {
+        u = x;
+        v = z;
+      } else if (nx >= nz) {
+        u = z;
+        v = y;
+      } else {
+        u = x;
+        v = y;
+      }
+      uv[(i + k) * 2] = u / scale;
+      uv[(i + k) * 2 + 1] = v / scale;
+    }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
+export const DIRS = { N: 0, S: Math.PI, E: -Math.PI / 2, W: Math.PI / 2 };
+
+export class Builder {
+  constructor(scene, world, groundMat) {
+    this.scene = scene;
+    this.world = world;
+    this.groundMat = groundMat;
+    this.map = []; // éléments pour la minicarte
+    this.static = new THREE.Group();
+    scene.add(this.static);
+    this.bodies = [];
+  }
+
+  addBody(shape, x, y, z, rot, tag, offset) {
+    const body = new CANNON.Body({ mass: 0, material: this.groundMat });
+    body.addShape(shape, offset);
+    body.position.set(x, y, z);
+    if (rot) body.quaternion.setFromEuler(0, rot, 0);
+    body.userData = tag || { kind: 'static' };
+    this.world.addBody(body);
+    this.bodies.push(body);
+    return body;
+  }
+
+  mesh(geo, mat, x, y, z, rot = 0, shadow = true) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.y = rot;
+    m.castShadow = shadow;
+    m.receiveShadow = true;
+    m.matrixAutoUpdate = false;
+    m.updateMatrix();
+    this.static.add(m);
+    return m;
+  }
+
+  // Boîte posée sur y (base), centrée en x/z
+  box({ x, z, y = 0, w, h, d, rot = 0, mat, tag, collide = true, shadow = true, uvScale = 4, mapColor }) {
+    const geo = planarUV(new THREE.BoxGeometry(w, h, d).translate(0, h / 2 + y, 0), uvScale);
+    geo.translate(0, -y, 0);
+    const m = this.mesh(geo, mat, x, y, z, rot, shadow);
+    let body = null;
+    if (collide) {
+      body = this.addBody(new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)), x, y, z, rot, tag, new CANNON.Vec3(0, h / 2, 0));
+    }
+    if (mapColor) this.map.push({ t: 'rect', x, z, w, d, rot, c: mapColor, h: y + h });
+    return { mesh: m, body };
+  }
+
+  // Tremplin en coin : monte de 0 à h sur la longueur L, dans la direction "rot" (DIRS)
+  wedge({ x, z, y = 0, w, L, h, rot = 0, mat, tag, mapColor = '#f2a100' }) {
+    const hw = w / 2;
+    const hl = L / 2;
+    const V = [
+      [-hw, 0, hl],
+      [hw, 0, hl],
+      [hw, 0, -hl],
+      [-hw, 0, -hl],
+      [-hw, h, -hl],
+      [hw, h, -hl],
+    ];
+    const F = [
+      [0, 3, 2, 1],
+      [3, 4, 5, 2],
+      [0, 1, 5, 4],
+      [0, 4, 3],
+      [1, 2, 5],
+    ];
+    const tri = [];
+    for (const f of F) {
+      for (let i = 1; i < f.length - 1; i++) tri.push(V[f[0]], V[f[i]], V[f[i + 1]]);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tri.flat()), 3));
+    const g2 = planarUV(geo, 4);
+    const m = this.mesh(g2, mat, x, y, z, rot, true);
+    const shape = new CANNON.ConvexPolyhedron({
+      vertices: V.map((v) => new CANNON.Vec3(v[0], v[1], v[2])),
+      faces: F,
+    });
+    const body = this.addBody(shape, x, y, z, rot, tag || { kind: 'ramp' });
+    this.map.push({ t: 'rect', x, z, w, d: L, rot, c: mapColor, h: y + h });
+    return { mesh: m, body };
+  }
+
+  // Bosse arrondie (calotte sphérique) de rayon au sol r et hauteur h
+  bump({ x, z, r, h, mat, y = 0, mapColor = null }) {
+    const R = (r * r + h * h) / (2 * h);
+    const theta = Math.acos((R - h) / R);
+    const seg = Math.max(16, Math.min(48, Math.round(r * 1.5)));
+    const geo = planarUV(new THREE.SphereGeometry(R, seg, Math.max(6, Math.round(seg / 3)), 0, Math.PI * 2, 0, theta), 4);
+    const m = this.mesh(geo, mat, x, y + h - R, z, 0, false);
+    this.addBody(new CANNON.Sphere(R), x, y + h - R, z, 0, { kind: 'bump' });
+    if (mapColor) this.map.push({ t: 'circle', x, z, r, c: mapColor });
+    return m;
+  }
+
+  // Sol plat décoratif (pas de physique, le sol global gère les collisions)
+  ground({ x, z, w, d, mat, y = 0.03, rot = 0, mapColor, uvScale = 8 }) {
+    const geo = planarUV(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), uvScale);
+    const m = this.mesh(geo, mat, x, y, z, rot, false);
+    m.castShadow = false;
+    if (mapColor) this.map.push({ t: 'rect', x, z, w, d, rot, c: mapColor, ground: true });
+    return m;
+  }
+
+  // Route droite entre deux points
+  road(x1, z1, x2, z2, width, mat, y = 0.06) {
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    const geo = new THREE.PlaneGeometry(width, len).rotateX(-Math.PI / 2);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * (len / 14));
+    const rot = Math.atan2(dx, dz);
+    const m = this.mesh(geo, mat, (x1 + x2) / 2, y, (z1 + z2) / 2, rot, false);
+    m.castShadow = false;
+    this.map.push({ t: 'rect', x: (x1 + x2) / 2, z: (z1 + z2) / 2, w: width, d: len, rot, c: '#55585e', ground: true });
+    return m;
+  }
+}
