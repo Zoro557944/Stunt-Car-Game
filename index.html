@@ -84,7 +84,15 @@
   /* Menu */
   #menu { position: fixed; inset: 0; z-index: 20; display: none; background: rgba(5,8,14,.55); backdrop-filter: blur(2px); }
   #menu.open { display: flex; flex-direction: column; }
-  @media (min-width: 801px) { #menu.garage { background: linear-gradient(90deg, rgba(5,8,14,0) 35%, rgba(5,8,14,.6) 45%); backdrop-filter: none; } #menu.garage #menu-tabs, #menu.garage #menu-body { margin-left: 40%; } #menu.garage #menu-tabs { padding-left: 0; } #menu.garage .cars { grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); } }
+  /* menu ouvert : on cache les commandes et le HUD pour voir la voiture */
+  html.menu-open #touch, html.menu-open #quick, html.menu-open #topbtns, html.menu-open #dchip, html.menu-open #qhud,
+  html.menu-open #money, html.menu-open #zone, html.menu-open #minimap, html.menu-open #speedo, html.menu-open #toasts { display: none !important; }
+  /* garage en portrait : la voiture en haut, le menu en bas */
+  @media (max-aspect-ratio: 23/20) {
+    #menu.garage { background: linear-gradient(180deg, rgba(5,8,14,0) 34%, rgba(5,8,14,.55) 44%); backdrop-filter: none; }
+    #menu.garage #menu-tabs { margin-top: 40%; margin-top: min(46vh, calc(46 * var(--vh, 1vh))); }
+  }
+  @media (min-aspect-ratio: 23/20) { #menu.garage { background: linear-gradient(90deg, rgba(5,8,14,0) 35%, rgba(5,8,14,.6) 45%); backdrop-filter: none; } #menu.garage #menu-tabs, #menu.garage #menu-body { margin-left: 40%; } #menu.garage #menu-tabs { padding-left: 0; } #menu.garage .cars { grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); } }
   #menu-tabs { display: flex; gap: 6px; padding: 14px 18px 0; align-items: center; }
   #menu-tabs .tab { background: rgba(255,255,255,.08); border: 0; color: #fff; padding: 10px 18px; border-radius: 10px 10px 0 0; font-weight: 700; cursor: pointer; font-size: 15px; }
   #menu-tabs .tab.active { background: rgba(12,16,26,.94); color: #ffb000; }

@@ -74,18 +74,12 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
 - Physique calée sur chaque vraie voiture : puissance, poids, vitesse max, transmission (propulsion / 4 roues motrices),
   **empattement et voies mesurés sur le modèle 3D**. Les roues tournent, braquent et suivent la suspension.
 - Caméras capot et intérieure placées automatiquement (pare-brise détecté sur le modèle), habitacle éclairé.
-- Peinture personnalisable dans le garage (sauf livrées de course d'origine : R-8, MC, P-1 GTR, One Pro).
+- Garage : la voiture est affichée en 3D à côté du menu (couleur visible en direct). Peinture personnalisable (sauf livrées de course d'origine : R-8, MC, P-1 GTR, One Pro).
 
 ## 🚘 Ajouter d'autres modèles 3D
 
 Les voitures sont de vrais modèles 3D (fichiers `assets/cars/<id>.glb`), chargés seulement quand tu choisis la voiture
 (`dist/cars/<id>.js`) pour que le jeu démarre vite.
-
-Tu peux aussi **importer ton propre fichier `.glb`** pour n'importe quelle voiture :
-Garage → choisis la voiture → **Importer…**. Le modèle est mis à l'échelle automatiquement, les roues sont détectées
-par leur nom (`wheel`, `tire`, `rim`, `roue`…) et il reste enregistré dans le navigateur.
-Coche « retourner 180° » si la voiture apparaît à l'envers. « Remettre le modèle d'origine » annule l'import.
-⚠️ Utilise seulement des modèles dont la licence le permet.
 
 ## 📜 Crédits
 

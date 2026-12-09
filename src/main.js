@@ -75,7 +75,7 @@ class Game {
     this.scene.environment = skyEnvironment(renderer, this.sunDir);
     progress('Modèles importés…');
     this.imported = {};
-    const stored = await loadAllModels();
+    const stored = {}; // import de modèles 3D retiré du jeu
     for (const id in stored) {
       try {
         this.imported[id] = { scene: await parseGLB(stored[id].buffer), meta: stored[id].meta || {} };
@@ -899,6 +899,51 @@ class Game {
     }
   }
 
+  // Garage : la caméra tourne lentement autour de la voiture en restant sur des angles dégagés (jamais
+  // derrière un immeuble) ; l'image est décalée pour que la voiture apparaisse à côté du menu
+  // (à gauche en paysage, en haut en portrait).
+  updateGarageView(dt) {
+    const W = this.viewW || window.innerWidth;
+    const H = this.viewH || window.innerHeight;
+    const wide = W > H * 1.15;
+    const layout = `${wide ? 'w' : 'p'}${W}x${H}`;
+    if (this.garageLayout !== layout) {
+      this.garageLayout = layout;
+      if (wide) this.camera.setViewOffset(W, H, W * 0.3, -H * 0.04, W, H);
+      else this.camera.setViewOffset(W, H, 0, H * 0.27, W, H);
+      this.orbit.dist = wide ? 7 : 8.5;
+      this.orbit.pitch = 0.2;
+      this.orbit.lastMove = -10;
+      this.garageDir = 1;
+      if (this.garageBlocked(this.orbit.yaw)) this.orbit.yaw = this.garageFreeYaw(this.orbit.yaw);
+    }
+    const next = this.orbit.yaw + this.garageDir * dt * 0.22;
+    if (this.garageBlocked(next)) {
+      this.garageDir = -this.garageDir; // demi-tour avant d'entrer dans un mur
+      if (this.garageBlocked(this.orbit.yaw)) this.orbit.yaw = this.garageFreeYaw(this.orbit.yaw);
+    } else this.orbit.yaw = next;
+  }
+
+  garageBlocked(oy) {
+    const b = this.car.body.position;
+    const yaw = this.camHeading + oy;
+    const d = Math.cos(this.orbit.pitch) * this.orbit.dist;
+    const h = Math.sin(this.orbit.pitch) * this.orbit.dist + 1;
+    const res = new CANNON.RaycastResult();
+    this.world.raycastClosest(new CANNON.Vec3(b.x, b.y + 0.8, b.z), new CANNON.Vec3(b.x + Math.sin(yaw) * (d + 0.8), b.y + h, b.z + Math.cos(yaw) * (d + 0.8)), { collisionFilterMask: 1, skipBackfaces: false }, res);
+    return res.hasHit && !(res.body.userData && res.body.userData.kind === 'ground');
+  }
+
+  garageFreeYaw(from) {
+    for (let k = 1; k <= 24; k++) {
+      for (const s of [1, -1]) {
+        const y = from + s * k * (Math.PI / 24);
+        if (!this.garageBlocked(y)) return y;
+      }
+    }
+    return from;
+  }
+
   // Ombre de contact : projetée verticalement sur le sol sous la voiture, inclinée selon la pente,
   // de plus en plus pâle quand la voiture monte, invisible au-delà de ~6 m.
   updateShadow() {
@@ -1071,7 +1116,7 @@ class Game {
         this.saveTimer = 0;
         writeSave(this.save);
       }
-    } else if (this.ui.menuOpen) {
+    } else if (this.ui.menuOpen && this.ui.tab !== 'garage') {
       this.orbit.yaw += dt * 0.3;
     }
     this.syncModel();
@@ -1080,16 +1125,10 @@ class Game {
       this.camMode = 4;
     }
     const garageView = this.paused && this.ui.menuOpen && this.ui.tab === 'garage';
-    const W = window.innerWidth;
-    const H = window.innerHeight;
-    if (garageView && W > 800) {
-      if (!this.camera.view || !this.camera.view.enabled) {
-        this.camera.setViewOffset(W, H, W * 0.3, -H * 0.12, W, H);
-        this.orbit.dist = 6.5;
-        this.orbit.pitch = 0.18;
-      }
-    } else if (this.camera.view && this.camera.view.enabled) {
+    if (garageView) this.updateGarageView(dt);
+    else if (this.camera.view && this.camera.view.enabled) {
       this.camera.clearViewOffset();
+      this.garageLayout = null;
     }
     this.updateCamera(dt);
     this.camMode = savedMode;
