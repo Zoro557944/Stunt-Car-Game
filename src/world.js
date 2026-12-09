@@ -203,7 +203,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
 
   // --- Parc central avec bosses ---
   B.ground({ x: 0, z: 0, w: 126, d: 126, mat: M.park, y: 0.05, mapColor: '#5da13e' });
-  B.bump({ x: 0, z: 0, r: 24, h: 5.5, mat: M.hill, mapColor: '#4f9a35' });
+  B.hill({ x: 0, z: 0, r: 24, h: 5.5, mat: M.hill, mapColor: '#4f9a35' });
   stars.push([0, 7.5, 0]);
   const parkBumps = [
     [-38, -38, 10, 2.2], [38, -38, 12, 2.8], [-38, 38, 11, 2.4], [38, 38, 9, 1.8],
@@ -212,7 +212,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     [-25, 28, 4, 0.6], [26, -26, 4, 0.7], [-28, -20, 4, 0.6], [24, 24, 4, 0.7],
     [52, 52, 6, 1.2], [-52, -52, 6, 1.1], [52, -52, 6, 1.3], [-52, 52, 6, 1.0],
   ];
-  for (const [x, z, r, h] of parkBumps) B.bump({ x, z, r, h, mat: M.hill, mapColor: '#4f9a35' });
+  for (const [x, z, r, h] of parkBumps) B.hill({ x, z, r, h, mat: M.hill, mapColor: '#4f9a35' });
   kicker(-30, 0, 'E', { w: 6, L: 7, h: 1.4 });
   kicker(30, 0, 'W', { w: 6, L: 7, h: 1.4 });
   kicker(0, 28, 'N', { w: 6, L: 7, h: 1.4 });
@@ -440,7 +440,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   const hills = [
     [-220, 760, 70, 14], [-60, 880, 90, 22], [150, 760, 60, 12], [240, 900, 70, 16], [-250, 940, 50, 10], [60, 700, 30, 5],
   ];
-  for (const [x, z, r, h] of hills) B.bump({ x, z, r, h, mat: M.hill, mapColor: '#3d7d2a' });
+  for (const [x, z, r, h] of hills) B.hill({ x, z, r, h, mat: M.hill, mapColor: '#3d7d2a' });
   stars.push([-60, 24, 880], [240, 18, 900], [-220, 16, 760]);
   kicker(-130, 690, 'W', { w: 10, L: 14, h: 3.5 });
   kicker(140, 660, 'E', { w: 10, L: 14, h: 3.5 });
@@ -457,7 +457,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     const r = R(6, 22);
     if (inZone(x, z, r + 5) || nearRoad(x, z)) continue;
     if (Math.abs(Math.abs(x) - 1050) < r + 12 || Math.abs(Math.abs(z) - 1050) < r + 12 || Math.abs(x) < r + 12 || Math.abs(z) < r + 12) continue;
-    B.bump({ x, z, r, h: R(0.8, Math.min(5, r * 0.22)), mat: M.hill });
+    B.hill({ x, z, r, h: R(0.8, Math.min(5, r * 0.22)), mat: M.hill });
   }
   // Arbres (instancés)
   const treePos = [];
@@ -520,6 +520,12 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   for (let k = 0; k < 18; k++) {
     const a = (k / 18) * Math.PI * 2;
     treePos.push([Math.cos(a) * 58, Math.sin(a) * 58, 0.8]);
+  }
+  // pas d'arbre à moitié enterré dans une colline (tronc caché qui bloquait la voiture)
+  const hl = B.hills || [];
+  for (let k = treePos.length - 1; k >= 0; k--) {
+    const [tx, tz] = treePos[k];
+    if (hl.some((hh) => Math.hypot(tx - hh.x, tz - hh.z) < hh.r * 0.85 && hh.h > 0.8)) treePos.splice(k, 1);
   }
   // collisions des troncs
   for (const [x, z, sc] of treePos) {

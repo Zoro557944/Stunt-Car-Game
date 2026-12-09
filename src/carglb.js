@@ -168,15 +168,23 @@ export function buildF458(template, def, color, aoTex) {
   };
 }
 
+// Ombre de contact sous la voiture. Le jeu la détache de la voiture et la pose au sol à chaque image
+// (userData.fade : 1 = ombre pleine, 0 = invisible, quand la voiture est haute en l'air).
 export function contactShadow(aoTex, box) {
   const w = box.max.x - box.min.x;
   const l = box.max.z - box.min.z;
-  const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(w * 1.3, l * 1.15).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ map: aoTex, blending: THREE.MultiplyBlending, toneMapped: false, transparent: true, premultipliedAlpha: true, depthWrite: false }),
-  );
+  const mat = new THREE.MeshBasicMaterial({ map: aoTex, blending: THREE.MultiplyBlending, toneMapped: false, transparent: true, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const fade = { value: 1 };
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uFade = fade;
+    sh.fragmentShader = 'uniform float uFade;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb = mix(vec3(1.0), gl_FragColor.rgb, uFade);');
+  };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.3, l * 1.15).rotateX(-Math.PI / 2), mat);
   m.position.set((box.min.x + box.max.x) / 2, 0.012, (box.min.z + box.max.z) / 2);
   m.renderOrder = 2;
+  m.userData.contactShadow = true;
+  m.userData.fade = fade;
+  m.userData.ownGeometry = true;
   return m;
 }
 

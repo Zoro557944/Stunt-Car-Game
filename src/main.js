@@ -131,14 +131,39 @@ class Game {
     this.renderer.setAnimationLoop(() => this.frame());
 
     window.addEventListener('beforeunload', () => writeSave(this.save));
-    document.getElementById('play').addEventListener('click', () => this.start());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        writeSave(this.save);
+        this.audio.mute(true);
+      } else if (!this.paused) this.audio.mute(false);
+    });
+    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 300));
+    // lancement : bouton JOUER, n'importe quel appui sur l'écran titre, ou une touche du clavier
+    const startEl = document.getElementById('start');
+    const go = (e) => {
+      if (this.started) return;
+      if (e && e.cancelable) e.preventDefault();
+      this.start();
+    };
+    startEl.addEventListener('click', go);
+    startEl.addEventListener('touchend', go, { passive: false });
+    startEl.addEventListener('pointerup', go);
+    window.addEventListener('keydown', (e) => {
+      if (!this.started && !e.repeat) go();
+    });
     document.getElementById('loading').style.display = 'none';
     document.getElementById('start').classList.add('ready');
   }
 
   start() {
+    if (this.started) return;
+    this.started = true;
     document.getElementById('start').style.display = 'none';
-    this.audio.start();
+    try {
+      this.audio.start();
+    } catch (e) {
+      console.warn('Son indisponible', e);
+    }
     this.paused = false;
     this.ui.renderQuestHud();
     this.ui.showCamera(CAMERAS[this.camMode]);
@@ -279,6 +304,7 @@ class Game {
       yaw = this.heading();
       this.car.remove();
       this.scene.remove(this.model.group);
+      if (this.model.shadow) this.scene.remove(this.model.shadow);
       disposeVisual(this.model.visual);
     }
     if (spawn) {
@@ -307,13 +333,26 @@ class Game {
       if (o.isMesh && !o.material.transparent) o.castShadow = true;
     });
     this.scene.add(group);
-    this.model = { group, visual, cams: visual.cams };
+    // ombre de contact : sortie de la voiture, posée au sol à chaque image (voir updateShadow)
+    let shadow = null;
+    visual.root.traverse((o) => {
+      if (o.userData.contactShadow) shadow = o;
+    });
+    if (shadow) {
+      shadow.removeFromParent();
+      shadow.userData.offset = shadow.position.clone();
+      shadow.position.set(0, 0, 0);
+      shadow.castShadow = false;
+      this.scene.add(shadow);
+    }
+    this.model = { group, visual, cams: visual.cams, shadow };
   }
 
   // remplace le visuel de la voiture actuelle (après import / suppression d'un modèle)
   rebuildModel() {
     const def = this.car.def;
     this.scene.remove(this.model.group);
+    if (this.model.shadow) this.scene.remove(this.model.shadow);
     disposeVisual(this.model.visual);
     this.buildModel(def, this.save.colors[def.id] || null);
     this.applyCameraVisibility();
@@ -440,6 +479,13 @@ class Game {
       return;
     }
     A.time += dt;
+    const sp = b.velocity.length();
+    A.still = sp < 1 ? (A.still || 0) + dt : 0;
+    if (A.still > 1.2 || A.time > 30) {
+      this.resetStuntState();
+      this.air.grace = this.time + 0.5;
+      return;
+    }
     // rotation dans le repère voiture
     const q = b.quaternion;
     const w = b.angularVelocity;
@@ -593,7 +639,9 @@ class Game {
     }
     // voiture sur le toit -> remise automatique
     const { up } = car.axes();
-    if (up.y < 0.3 && Math.abs(car.speed) < 2 && !this.air.on) {
+    const v = car.body.velocity;
+    const still = Math.hypot(v.x, v.y, v.z) < 2;
+    if (up.y < 0.3 && still) {
       this.upsideTimer += dt;
       if (this.upsideTimer > 2.5) {
         this.upsideTimer = 0;
@@ -738,6 +786,7 @@ class Game {
       w.spin.rotation.x = -this.car.wheelSpin[i];
     }
     if (vis.steering) vis.steering.rotation.z = -this.car.steer * 4;
+    this.updateShadow();
     // feux stop
     const br = this.car.braking && !this.paused;
     for (const m of vis.brake) m.emissiveIntensity = br ? 3.2 : 0.6;
@@ -751,6 +800,43 @@ class Game {
         m.color.setHex(flash ? 0x3060ff : k < n ? col : 0x111111);
       });
     }
+  }
+
+  // Ombre de contact : projetée verticalement sur le sol sous la voiture, inclinée selon la pente,
+  // de plus en plus pâle quand la voiture monte, invisible au-delà de ~6 m.
+  updateShadow() {
+    const S = this.model.shadow;
+    if (!S) return;
+    const root = this.model.visual.root;
+    const off = S.userData.offset;
+    if (!this._shRay) this._shRay = { res: new CANNON.RaycastResult(), from: new CANNON.Vec3(), to: new CANNON.Vec3(), p: new THREE.Vector3(), n: new THREE.Vector3(), q: new THREE.Quaternion(), fwd: new THREE.Vector3() };
+    const T = this._shRay;
+    this.model.group.updateMatrixWorld(true);
+    T.p.set(off.x, 0.3, off.z).applyMatrix4(root.matrixWorld);
+    T.from.set(T.p.x, T.p.y + 1.2, T.p.z);
+    T.to.set(T.p.x, T.p.y - 7, T.p.z);
+    T.res.reset();
+    this.world.raycastClosest(T.from, T.to, { collisionFilterMask: 1, skipBackfaces: true }, T.res);
+    if (!T.res.hasHit || T.res.body.userData && T.res.body.userData.kind === 'tree') {
+      S.visible = false;
+      return;
+    }
+    const hp = T.res.hitPointWorld;
+    const hn = T.res.hitNormalWorld;
+    const h = Math.max(0, T.p.y - 0.3 - hp.y); // hauteur du bas de caisse au-dessus du sol
+    const fade = Math.max(0, Math.min(1, 1 - (h - 0.25) / 5));
+    S.visible = fade > 0.02;
+    S.userData.fade.value = fade;
+    T.n.set(hn.x, hn.y, hn.z);
+    if (T.n.y < 0.2) T.n.set(0, 1, 0);
+    S.position.set(hp.x, hp.y, hp.z).addScaledVector(T.n, 0.03);
+    // orientation : normale du sol + cap de la voiture
+    T.q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), T.n);
+    S.quaternion.copy(T.q);
+    S.rotateY(this.heading());
+    // l'ombre s'élargit un peu avec la hauteur
+    const sc = 1 + Math.min(h, 5) * 0.06;
+    S.scale.set(sc, 1, sc);
   }
 
   // écrans de bord + rétroviseur (seulement en vue intérieure)

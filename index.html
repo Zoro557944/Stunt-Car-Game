@@ -117,8 +117,16 @@
   .keys td:first-child { font-weight: 800; color: #ffb000; white-space: nowrap; }
   .muted { opacity: .7; max-width: 800px; }
   /* Écran titre */
-  #start { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(20,30,50,.7), rgba(0,0,0,.92)); }
-  #start h1 { font-size: clamp(42px, 9vw, 96px); margin: 0; font-style: italic; font-weight: 900; letter-spacing: 2px; background: linear-gradient(#ffdf5d,#ff8a00); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 12px rgba(0,0,0,.6)); text-align: center; }
+  #start { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(20,30,50,.7), rgba(0,0,0,.92)); overflow-y: auto; padding: 12px 0; }
+  #start.ready { cursor: pointer; }
+  #start .tap { display: none; margin-top: 10px; font-size: 14px; opacity: .75; animation: blink 1.4s ease-in-out infinite; }
+  #start.ready .tap { display: block; }
+  @keyframes blink { 50% { opacity: .3; } }
+  #start .keys-touch { display: none; }
+  html.touch #start .keys-pc { display: none; }
+  html.touch #start .keys-touch { display: block; }
+  @media (max-height: 480px) { #start p { margin: 6px 0; font-size: 13px; line-height: 1.35; } #play { font-size: 20px !important; padding: 10px 40px !important; margin-top: 6px !important; } }
+  #start h1 { font-size: clamp(32px, min(9vw, 15vh), 96px); margin: 0; font-style: italic; font-weight: 900; letter-spacing: 2px; background: linear-gradient(#ffdf5d,#ff8a00); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 12px rgba(0,0,0,.6)); text-align: center; }
   #start p { opacity: .85; max-width: 640px; text-align: center; line-height: 1.5; padding: 0 16px; }
   #play { font-size: 26px; padding: 14px 54px; margin-top: 12px; display: none; }
   #start.ready #play { display: inline-block; }
@@ -214,9 +222,11 @@
 <div id="start">
   <h1>STUNT CAR GAME</h1>
   <p>Open world, supercars et cascades ! Roule pour gagner de l'argent, saute sur les tremplins, atterris sur les toits, termine les quêtes et achète les plus belles supercars.</p>
-  <p><b>Z/W/↑</b> accélérer · <b>S/↓</b> freiner · <b>Q/A/D ←→</b> tourner · <b>Espace</b> frein à main · <b>Maj</b> nitro · <b>C</b> caméra · <b>R</b> replacer · <b>G</b> garage · <b>J</b> quêtes · <b>M</b> carte</p>
+  <p class="keys-touch">Boutons à l'écran : <b>◀ ▶</b> tourner · <b>▲</b> accélérer · <b>▼</b> freiner · <b>FAM</b> frein à main · <b>N2O</b> nitro · <b>↺</b> retourner la voiture · <b>🎥</b> caméra</p>
+  <p class="keys-pc"><b>Z/W/↑</b> accélérer · <b>S/↓</b> freiner · <b>Q/A/D ←→</b> tourner · <b>Espace</b> frein à main · <b>Maj</b> nitro · <b>C</b> caméra · <b>R</b> replacer · <b>G</b> garage · <b>J</b> quêtes · <b>M</b> carte</p>
   <button class="btn" id="play">JOUER</button>
   <div id="loading">Chargement du monde…</div>
+  <div class="tap">Touche l'écran ou appuie sur une touche pour jouer</div>
 </div>
 
 <script src="dist/game.js"></script>

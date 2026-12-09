@@ -134,6 +134,56 @@ export class Builder {
     return { mesh: m, body };
   }
 
+  // Colline lisse : profil en cosinus qui rejoint le sol en douceur (pente nulle au pied, pas de marche
+  // sur laquelle la voiture pouvait se coincer) ; collision exacte par champ de hauteurs.
+  hill({ x, z, r, h, mat, y = 0, mapColor = null }) {
+    const prof = (d) => (d >= r ? 0 : h * 0.5 * (1 + Math.cos((Math.PI * d) / r)));
+    // physique
+    const n = Math.max(9, Math.min(65, Math.ceil((2 * r) / Math.max(0.5, r / 14)) + 1));
+    const es = (2 * r) / (n - 1);
+    const data = [];
+    for (let i = 0; i < n; i++) {
+      const row = [];
+      for (let j = 0; j < n; j++) row.push(prof(Math.hypot(-r + i * es, r - j * es)));
+      data.push(row);
+    }
+    const body = new CANNON.Body({ mass: 0, material: this.groundMat });
+    body.addShape(new CANNON.Heightfield(data, { elementSize: es }));
+    body.position.set(x - r, y, z + r);
+    body.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+    body.userData = { kind: 'bump' };
+    this.world.addBody(body);
+    this.bodies.push(body);
+    // visuel (un peu sous le sol au pied pour éviter le scintillement avec l'herbe)
+    const seg = Math.max(16, Math.min(80, Math.round(r * 1.6)));
+    const geo = new THREE.PlaneGeometry(2 * r, 2 * r, seg, seg).rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    for (let k = 0; k < pos.count; k++) {
+      const d = Math.hypot(pos.getX(k), pos.getZ(k));
+      pos.setY(k, d >= r ? -0.3 : prof(d) - 0.04);
+    }
+    const g = planarUV(geo, 4);
+    // normales lisses calculées sur le profil (sinon facettes visibles)
+    const gp = g.attributes.position;
+    const gn = g.attributes.normal;
+    for (let k = 0; k < gp.count; k++) {
+      const px = gp.getX(k);
+      const pz = gp.getZ(k);
+      const d = Math.hypot(px, pz);
+      const dd = d >= r || d < 1e-4 ? 0 : (-h * 0.5 * Math.PI * Math.sin((Math.PI * d) / r)) / r;
+      const nx = -dd * (px / (d || 1));
+      const nz = -dd * (pz / (d || 1));
+      const l = Math.hypot(nx, 1, nz);
+      gn.setXYZ(k, nx / l, 1 / l, nz / l);
+    }
+    const m = this.mesh(g, mat, x, y, z, 0, false);
+    m.receiveShadow = true;
+    this.hills = this.hills || [];
+    this.hills.push({ x, z, r, h });
+    if (mapColor) this.map.push({ t: 'circle', x, z, r, c: mapColor });
+    return m;
+  }
+
   // Bosse arrondie (calotte sphérique) de rayon au sol r et hauteur h
   bump({ x, z, r, h, mat, y = 0, mapColor = null }) {
     const R = (r * r + h * h) / (2 * h);
