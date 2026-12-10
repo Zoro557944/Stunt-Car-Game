@@ -190,8 +190,12 @@ export class Vehicle {
     // Frein à main : bloque l'arrière et réduit l'adhérence arrière (drift)
     const hb = input.handbrake ? 1 : 0;
     this.braking = brake > 0 || hb > 0;
-    v.wheelInfos[2].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1);
-    v.wheelInfos[3].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1);
+    // dans le « bug » du bol, c'est la paroi qui tient la voiture : les pneus ne freinent presque plus
+    const bowlSlip = this.bowlMode ? 0.05 : 1;
+    v.wheelInfos[0].frictionSlip = this.baseFrontSlip * bowlSlip;
+    v.wheelInfos[1].frictionSlip = this.baseFrontSlip * bowlSlip;
+    v.wheelInfos[2].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1) * bowlSlip;
+    v.wheelInfos[3].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1) * bowlSlip;
     if (hb) {
       v.setBrake(this.mass * 9.82 * 0.6 / 2 * dt, 2);
       v.setBrake(this.mass * 9.82 * 0.6 / 2 * dt, 3);
@@ -213,7 +217,17 @@ export class Vehicle {
     }
 
     this.simTime += dt;
-    // (plus aucun contrôle de rotation en l'air)
+    // En l'air : contrôle très doux (←/→) pour remettre la voiture droite. On vise une rotation lente
+    // (0,35 rad/s max, ~20°/s), atteinte progressivement : impossible de partir en vrille incontrôlable.
+    if (contacts === 0 && input.roll) {
+      const av = b.angularVelocity;
+      const cur = av.x * fwd.x + av.y * fwd.y + av.z * fwd.z; // rotation actuelle autour de l'axe avant
+      const target = Math.max(-1, Math.min(1, input.roll)) * 0.35;
+      const dv = Math.max(-0.8 * dt, Math.min(0.8 * dt, target - cur));
+      av.x += fwd.x * dv;
+      av.y += fwd.y * dv;
+      av.z += fwd.z * dv;
+    }
     if (contacts >= 2) {
       // Stabilisation anti-tonneau au sol
       const av = b.angularVelocity;

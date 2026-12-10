@@ -51,7 +51,7 @@ ce qui passe dans l'offre gratuite de Netlify.
 | R | Remettre la voiture sur ses roues |
 | G / J / M | Garage / Quêtes / Carte (téléportation) |
 | Échap / P | Pause & options |
-| En l'air | Pas de pilotage en l'air : le saut est encaissé dès que la voiture retouche le sol ; choc sur le toit = CRASH (rien n'est encaissé) |
+| En l'air | ←/→ : rotation très lente pour remettre la voiture droite (pas de salto) ; le saut est encaissé dès que la voiture retouche le sol ; choc sur le toit = CRASH (rien n'est encaissé) |
 | Souris | Clic-glisser pour regarder autour, molette pour zoomer (caméra orbite) |
 
 Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
@@ -62,7 +62,7 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
 - **Parc central** au milieu de la ville : terrain d'herbe avec des bosses de toutes tailles et une colline.
 - **Aéroport** : piste avec tremplins (dont un méga tremplin), **champ de tremplins orientés dans tous les sens**, **grands tremplins rouges** vers les toits des hangars et du terminal, accès au **Grand bol**, saut par-dessus un **avion**, parc à conteneurs.
 - **Stunt Park** : méga tremplin de 30 m, saut par-dessus les bus, saut sur un bâtiment, table pyramide, champ de kickers, quarter pipes.
-- **Grand bol** (à l'ouest de l'aéroport) : creusé dans le sol, 160 m de large et 20 m de profondeur. En tournant sur la paroi en accélérant, la voiture reste collée au mur et monte jusqu'à **600 km/h** ; pour sortir, braquer vers le rebord en gardant l'accélérateur.
+- **Grand bol** (à l'ouest de l'aéroport) : creusé dans le sol, 100 m de large et 14 m de profondeur. Accélérateur enfoncé sur la paroi : la voiture reste collée, garde sa hauteur et monte jusqu'à **600 km/h** (≈ 25 s) ; ←/→ pour monter ou descendre sur la paroi, braquer jusqu'au rebord pour s'envoler.
 - **Champ de terre** : bosses en série, dunes, tremplins de terre.
 - **Collines** et **campagne** : grandes collines, **bosses de terre dans l'herbe** (seules ou en série), forêts de feuillus et de sapins.
 - **Autoroute géante** qui fait le tour de la carte : 2 × 2 voies, terre-plein central, glissières, tremplins rouges, **virages arrondis** (rayon 400 m) pour garder sa vitesse.
@@ -73,7 +73,7 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
 
 - Tu gagnes de l'argent **en roulant** (plus tu vas vite, plus tu gagnes) et **en sautant** (temps en l'air, distance),
   en **atterrissant sur des toits** et en trouvant des étoiles.
-- **Sauts** : pas de pilotage en l'air. Le saut est encaissé **dès que la voiture retouche le sol** ;
+- **Sauts** : en l'air, ←/→ fait tourner la voiture très lentement pour se remettre droit (pas de salto). Le saut est encaissé **dès que la voiture retouche le sol** ;
   si c'est le **toit** (ou la voiture sur le côté) qui touche : **CRASH**, rien n'est encaissé.
 - **108 quêtes** : distance, vitesse, sauts (durée, longueur, hauteur, nombre), atterrissages parfaits, toits, drift,
   argent gagné, garage, étoiles, nitro, exploration des zones, marques, défis par zone (sans quêtes de figures).

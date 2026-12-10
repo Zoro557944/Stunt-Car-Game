@@ -15,10 +15,10 @@ export const ZONES = [
   { id: 'stunt', name: 'Stunt Park', x0: 570, x1: 930, z0: -180, z1: 180 },
   { id: 'dirt', name: 'Champ de terre', x0: -930, x1: -570, z0: -180, z1: 180 },
   { id: 'hills', name: 'Collines', x0: -350, x1: 350, z0: 640, z1: 1000 },
-  { id: 'bowl', name: 'Grand bol', x0: -884, x1: -716, z0: -984, z1: -816 },
+  { id: 'bowl', name: 'Grand bol', x0: -854, x1: -746, z0: -954, z1: -846 },
 ];
 
-const DUG = { x: -800, z: -900, R: 80, H: 20, P: 5 }; // grand bol creusé dans le sol
+const DUG = { x: -800, z: -900, R: 50, H: 14, P: 5 }; // bol creusé dans le sol (100 m de large)
 
 export function zoneAt(x, z) {
   for (const zn of ZONES) if (x >= zn.x0 && x <= zn.x1 && z >= zn.z0 && z <= zn.z1) return zn;

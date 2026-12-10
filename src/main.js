@@ -876,7 +876,14 @@ class Game {
         const hp = res.hitPointWorld;
         desired.set(hp.x, hp.y, hp.z).lerp(new THREE.Vector3(p.x, p.y + 1, p.z), 0.12);
       }
-      if (desired.y < 0.4) desired.y = 0.4;
+      // hauteur minimale de la caméra : le sol… ou la paroi du bol creusé
+      let floorY = 0.4;
+      const BW = this.bowl;
+      if (BW) {
+        const dd = Math.hypot(desired.x - BW.x, desired.z - BW.z);
+        if (dd < BW.R) floorY = BW.H * Math.pow(dd / BW.R, BW.P) - BW.H + 0.4;
+      }
+      if (desired.y < floorY) desired.y = floorY;
       // la caméra suit le déplacement de la voiture sans retard (sinon elle « traîne » loin derrière à
       // grande vitesse) ; seuls les changements d'angle et de hauteur restent adoucis
       if (this.camCarPrev && !snap) {
@@ -961,6 +968,8 @@ class Game {
     const wasOn = car.bowlMode && car.bowlAssisted;
     car.bowlMode = false;
     car.bowlAssisted = false;
+    const wasAssist = this.bowlWasOn;
+    this.bowlWasOn = false;
     // juste après avoir lâché l'accélérateur à grande vitesse : l'élan n'est pas freiné par l'air
     // pendant 1,5 s, la voiture monte la paroi et passe par-dessus le rebord
     if (wasOn && !(ctl.throttle > 0) && car.body.velocity.length() > 70) this.bowlLaunch = 1.5;
@@ -1001,13 +1010,31 @@ class Game {
     const VMAX = 600 / 3.6;
     // 1) poussée dans le sens du tour (accélère jusqu'à 600 km/h)
     if (ctl.throttle > 0 && sp < VMAX) {
-      const a = 12 * (1 - sp / (VMAX * 1.08));
+      const a = 8; // poussée constante jusqu'à 600 km/h (≈ 30 s de tours)
       b.applyForce(new CANNON.Vec3(-rz * sgn * a * m, 0, rx * sgn * a * m));
     }
     // 2) collée à la paroi : force centripète vers le centre du bol…
     const ac = Math.min((sp * sp) / d, 1200);
     b.applyForce(new CANNON.Vec3(-rx * ac * m, 0, -rz * ac * m));
-    // … plus un plaquage contre la paroi, d'autant plus fort qu'on va vite
+    // … la voiture garde sa hauteur sur la paroi (rayon visé) ; ←/→ la fait monter ou descendre doucement
+    if (!(this.bowlTargetR > 0) || !wasAssist) this.bowlTargetR = d;
+    const right = car.axes().right;
+    const outward = Math.sign(right.x * rx + right.z * rz) || 1; // braquer de ce côté = vers le rebord
+    this.bowlTargetR += ctl.steer * outward * 7 * dt;
+    this.bowlTargetR = Math.max(14, this.bowlTargetR);
+    if (this.bowlTargetR > B.R - 4) {
+      // on a braqué jusqu'en haut : on lâche la voiture, elle passe le rebord et s'envole
+      this.bowlTargetR = 0;
+      this.bowlLaunch = 1.5;
+      car.bowlMode = true;
+      car.bowlAssisted = false;
+      this.bowlWasOn = false;
+      return;
+    }
+    const vr = v.x * rx + v.z * rz;
+    const ar = 6 * (this.bowlTargetR - d) - 3 * vr;
+    b.applyForce(new CANNON.Vec3(rx * ar * m, 0, rz * ar * m));
+    // plaquage contre la paroi
     const nl = Math.hypot(slope, 1);
     const nx = (-slope * rx) / nl;
     const ny = 1 / nl;
@@ -1021,11 +1048,11 @@ class Game {
       v.y -= ny * (vn - 1);
       v.z -= nz * (vn - 1);
     }
-    // la voiture pivote avec le cercle (à ces vitesses le volant ne suffit plus) : elle reste alignée
-    // sur la paroi ; le joueur peut encore monter / descendre sur le mur avec la direction
+    // la voiture pivote avec le cercle (à ces vitesses le volant ne suffit plus) : elle reste alignée sur la paroi
     const av = b.angularVelocity;
-    const wDes = (-sgn * sp) / d - ctl.steer * 0.6;
+    const wDes = (-sgn * sp) / d;
     av.y += (wDes - av.y) * Math.min(1, dt * 12);
+    this.bowlWasOn = true;
     // 3) limite à 600 km/h
     const tot = Math.hypot(v.x, v.y, v.z);
     if (tot > VMAX) v.scale(VMAX / tot, v);
@@ -1223,9 +1250,9 @@ class Game {
       const A = this.air;
       const ctl = { ...inp };
       if (A.on) {
-        // plus aucun contrôle de rotation en l'air
+        // en l'air : ←/→ seulement, rotation très lente pour se remettre droit (pas de salto, pas de vrille)
         ctl.pitch = 0;
-        ctl.roll = 0;
+        ctl.roll = inp.steer;
         ctl.yawAir = 0;
         if (A.steerLatch) {
           ctl.roll = 0;
