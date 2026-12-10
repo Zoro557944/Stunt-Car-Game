@@ -74,7 +74,8 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
   en **atterrissant sur des toits** et en trouvant des étoiles.
 - **Sauts** : pas de pilotage en l'air. Le saut est encaissé **dès que la voiture retouche le sol** ;
   si c'est le **toit** (ou la voiture sur le côté) qui touche : **CRASH**, rien n'est encaissé.
-- **Quêtes** : distance parcourue, vitesse max, longueur, hauteur et durée de saut.
+- **108 quêtes** : distance, vitesse, sauts (durée, longueur, hauteur, nombre), atterrissages parfaits, toits, drift,
+  argent gagné, garage, étoiles, nitro, exploration des zones, marques, défis par zone (sans quêtes de figures).
 - **10 quêtes du jour** (renouvelées à minuit), **10 000 $ chacune**, et **25 000 $ de bonus** quand les 10 sont faites.
 - **20 supercars en vrais modèles 3D** (carrosserie, jantes et **habitacle réels**), avec des **noms modifiés** :
   Pfalzer Kayman S (gratuite) · Chevalier Corsa C8 Cabriolet · Audax R-8 V10 · Maserotti GranTurismo MC ·

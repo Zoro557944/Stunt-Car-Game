@@ -56,14 +56,56 @@ export function buildQuests() {
       (v) => `Rouler ${v} km`, (v) => `Parcours ${v} km au total.`, (s) => km(s.totalDist), (v) => v.toFixed(1) + ' km'),
     ...tiers('Vitesse', 'speed', [100, 150, 200, 250, 300, 350, 400], (v) => v * v * 0.08,
       (v) => `${v} km/h`, (v) => `Atteins ${v} km/h.`, (s) => s.maxSpeed, (v) => fmt(v) + ' km/h'),
-    ...tiers('Longueur de saut', 'jdist', [25, 50, 100, 150, 250], (v) => 300 + v * 40,
-      (v) => `Saut de ${v} m`, (v) => `Fais un saut de ${v} mètres de long.`, (s) => s.maxJumpDist, (v) => fmt(v) + ' m'),
-    ...tiers('Hauteur de saut', 'height', [5, 10, 20, 35, 50], (v) => 500 + v * 120,
-      (v) => `Saut de ${v} m de haut`, (v) => `Monte à ${v} mètres au-dessus du sol pendant un saut.`, (s) => s.maxHeight, (v) => fmt(v) + ' m'),
-    ...tiers('Durée de saut', 'air', [1, 2, 3, 4, 6, 8], (v) => 300 + v * v * 250,
+    ...tiers('Sauts', 'air', [1, 2, 3, 4, 6, 8], (v) => 300 + v * v * 250,
       (v) => `Vol de ${v} s`, (v) => `Reste ${v} secondes en l'air en un seul saut.`, (s) => s.maxAir, (v) => v.toFixed(1) + ' s'),
-    ...tiers('Durée de saut', 'airtot', [30, 120, 300, 900, 1800], (v) => 500 + v * 12,
+    ...tiers('Sauts', 'airtot', [30, 120, 300, 900, 1800], (v) => 500 + v * 12,
       (v) => `${v >= 60 ? v / 60 + ' min' : v + ' s'} dans les airs`, (v) => `Cumule ${v >= 60 ? v / 60 + ' minutes' : v + ' secondes'} de temps en l'air.`, (s) => s.totalAir, (v) => fmt(v) + ' s'),
+    ...tiers('Sauts', 'jdist', [25, 50, 100, 150, 250], (v) => 300 + v * 40,
+      (v) => `Saut de ${v} m`, (v) => `Fais un saut de ${v} mètres de long.`, (s) => s.maxJumpDist, (v) => fmt(v) + ' m'),
+    ...tiers('Sauts', 'jumps', [5, 25, 50, 100, 250, 500, 1000], (v) => 200 + v * 45,
+      (v) => `${v} sauts`, (v) => `Réalise ${v} sauts (plus de 0,7 s en l'air).`, (s) => s.jumps),
+    ...tiers('Sauts', 'height', [10, 20, 35, 50], (v) => 500 + v * 120,
+      (v) => `Hauteur ${v} m`, (v) => `Monte à ${v} mètres au-dessus du sol.`, (s) => s.maxHeight, (v) => fmt(v) + ' m'),
+    ...tiers('Atterrissages', 'clean', [10, 50, 200], (v) => 400 + v * 60,
+      (v) => `${v} atterrissages parfaits`, (v) => `Retombe sur 4 roues bien à plat ${v} fois.`, (s) => s.cleanLandings),
+    ...tiers('Toits', 'roofs', [1, 10, 50], (v) => 600 + v * 150,
+      (v) => `${v} atterrissage${v > 1 ? 's' : ''} sur un toit`, (v) => `Atterris ${v} fois sur un toit ou une structure.`, (s) => s.roofLandings),
+    ...tiers('Drift', 'drift', [500, 2000, 10000], (v) => 300 + v * 1.2,
+      (v) => `Drift ${v >= 1000 ? v / 1000 + ' km' : v + ' m'}`, (v) => `Cumule ${v >= 1000 ? v / 1000 + ' km' : v + ' m'} de drift (frein à main : Espace).`, (s) => s.driftTotal, (v) => fmt(v) + ' m'),
+    ...tiers('Drift', 'driftone', [50, 150, 300], (v) => 400 + v * 12,
+      (v) => `Drift de ${v} m`, (v) => `Fais un seul drift de ${v} mètres.`, (s) => s.maxDrift, (v) => fmt(v) + ' m'),
+    ...tiers('Argent', 'money', [10000, 50000, 250000, 1000000, 5000000], (v) => v * 0.1,
+      (v) => `Gagner ${fmt(v)} $`, (v) => `Gagne ${fmt(v)} $ au total.`, (s) => s.moneyEarned, (v) => fmt(v) + ' $'),
+    ...tiers('Garage', 'own', [2, 5, 10, 15, CARS.length], (v) => v * 4000,
+      (v) => (v === CARS.length ? 'Collectionneur ultime' : `Posséder ${v} voitures`), (v) => `Possède ${v} voitures dans ton garage.`, (s, save) => save.owned.length),
+    ...tiers('Étoiles', 'stars', [5, 15, 30], (v) => v * 600,
+      (v) => `${v} étoiles`, (v) => `Trouve ${v} étoiles dorées cachées sur la carte (certaines sur les toits !).`, (s) => s.stars),
+    ...tiers('Nitro', 'nitro', [30, 180, 600], (v) => 300 + v * 15,
+      (v) => `Nitro ${v >= 60 ? v / 60 + ' min' : v + ' s'}`, (v) => `Utilise la nitro (Maj) pendant ${v} secondes au total.`, (s) => s.nitroTime, (v) => fmt(v) + ' s'),
+  );
+
+  for (const [id, desc, title] of ROOF_QUESTS) {
+    Q.push({ id: `roof_${id}`, cat: 'Toits', title, desc, target: 1, reward: id === 'tower' ? 15000 : 2500, metric: (s) => (s.roofs[id] ? 1 : 0) });
+  }
+  for (const [id, name] of ZONE_QUESTS) {
+    Q.push({ id: `zone_${id}`, cat: 'Exploration', title: `Visite : ${name}`, desc: `Rends-toi dans la zone « ${name} ».`, target: 1, reward: 1000, metric: (s) => (s.zones[id] ? 1 : 0) });
+  }
+  Q.push({ id: 'zone_all', cat: 'Exploration', title: 'Grand explorateur', desc: 'Visite toutes les zones de la carte.', target: ZONE_QUESTS.length, reward: 8000, metric: (s) => ZONE_QUESTS.filter(([z]) => s.zones[z]).length });
+  for (const b of BRANDS) {
+    Q.push({ id: `brand_${b}`, cat: 'Marques', title: `Pilote ${b}`, desc: `Roule 5 km au volant d'une ${b}.`, target: 5, reward: 5000, metric: (s) => km(s.brandDist[b] || 0), fmtVal: (v) => v.toFixed(1) + ' km' });
+  }
+  // Défis de zone
+  Q.push(
+    { id: 'z_runway300', cat: 'Défis', title: 'Décollage', desc: "Atteins 300 km/h à l'aéroport.", target: 300, reward: 12000, metric: (s) => s.zoneMaxSpeed.airport || 0, fmtVal: (v) => fmt(v) + ' km/h' },
+    { id: 'z_airport3s', cat: 'Défis', title: 'Vol sans avion', desc: "Fais un saut de 3 s à l'aéroport.", target: 3, reward: 5000, metric: (s) => s.zoneMaxAir.airport || 0, fmtVal: (v) => v.toFixed(1) + ' s' },
+    { id: 'z_dirt20', cat: 'Défis', title: 'Motocross', desc: 'Fais 20 sauts dans le champ de terre.', target: 20, reward: 4000, metric: (s) => s.zoneJumps.dirt || 0 },
+    { id: 'z_park10', cat: 'Défis', title: 'Jardinier fou', desc: 'Fais 10 sauts dans le parc central.', target: 10, reward: 2500, metric: (s) => s.zoneJumps.park || 0 },
+    { id: 'z_stunt50', cat: 'Défis', title: 'Cascadeur', desc: 'Fais 50 sauts dans le Stunt Park.', target: 50, reward: 8000, metric: (s) => s.zoneJumps.stunt || 0 },
+    { id: 'z_mega5', cat: 'Défis', title: 'Méga saut', desc: 'Reste 5 s en l\'air dans le Stunt Park (méga tremplin).', target: 5, reward: 10000, metric: (s) => s.zoneMaxAir.stunt || 0, fmtVal: (v) => v.toFixed(1) + ' s' },
+    { id: 'z_hills4', cat: 'Défis', title: 'Roi des collines', desc: 'Fais un saut de 4 s dans les collines.', target: 4, reward: 6000, metric: (s) => s.zoneMaxAir.hills || 0, fmtVal: (v) => v.toFixed(1) + ' s' },
+    { id: 'z_city250', cat: 'Défis', title: 'Excès de vitesse', desc: 'Atteins 250 km/h en ville.', target: 250, reward: 6000, metric: (s) => s.zoneMaxSpeed.city || 0, fmtVal: (v) => fmt(v) + ' km/h' },
+    { id: 'z_country400', cat: 'Défis', title: 'Mur du son', desc: 'Atteins 400 km/h sur l\'autoroute de la campagne.', target: 400, reward: 40000, metric: (s) => s.zoneMaxSpeed.country || 0, fmtVal: (v) => fmt(v) + ' km/h' },
+    { id: 'crash10', cat: 'Défis', title: 'Casse-cou', desc: 'Rate 10 atterrissages (sur le toit…).', target: 10, reward: 1500, metric: (s) => s.crashes },
   );
   return Q;
 }
