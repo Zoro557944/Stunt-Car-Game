@@ -138,7 +138,7 @@
   .q-f { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; }
   .q-f b { color: #7dff8a; }
   .mapwrap { display: flex; gap: 20px; flex-wrap: wrap; }
-  #bigmap { width: min(760px, 90vw, calc(70 * var(--vh, 1vh))); height: auto; aspect-ratio: 1; border-radius: 12px; }
+  #bigmap { --bm: min(760px, 90vw, calc(70 * var(--vh, 1vh))); width: var(--bm); height: var(--bm); flex: none; align-self: flex-start; border-radius: 12px; } /* toujours carrée (ne s étire plus sur la colonne de boutons) */
   .spawns { display: flex; flex-direction: column; gap: 8px; min-width: 200px; }
   .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
   .opts { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
