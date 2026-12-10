@@ -191,6 +191,55 @@ export class Builder {
     return m;
   }
 
+  // Surface de révolution quelconque (profil prof(d) pour d de 0 à R) : collision par champ de hauteurs,
+  // visuel lissé. Sert au grand bol de l'aéroport.
+  radial({ x, z, R, top, prof, mat, y = 0, es = 1, seg = 120, tag = { kind: 'ramp' }, mapColor = null }) {
+    const n = Math.ceil((2 * R) / es) + 1;
+    const e = (2 * R) / (n - 1);
+    const data = [];
+    for (let i = 0; i < n; i++) {
+      const row = [];
+      for (let j = 0; j < n; j++) {
+        const d = Math.hypot(-R + i * e, R - j * e);
+        row.push(d >= R ? 0 : prof(d));
+      }
+      data.push(row);
+    }
+    const body = new CANNON.Body({ mass: 0, material: this.groundMat });
+    const hf = new CANNON.Heightfield(data, { elementSize: e });
+    hf.calculateWorldAABB = (pos, quat, min, max) => {
+      min.set(pos.x, pos.y - 1, pos.z - 2 * R);
+      max.set(pos.x + 2 * R, pos.y + top + 1, pos.z);
+    };
+    body.addShape(hf);
+    body.position.set(x - R, y, z + R);
+    body.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+    body.userData = tag;
+    this.world.addBody(body);
+    this.bodies.push(body);
+    const geo = new THREE.PlaneGeometry(2 * R, 2 * R, seg, seg).rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    const hAt = (d) => (d >= R ? -0.3 : prof(d) - 0.04);
+    for (let k = 0; k < pos.count; k++) pos.setY(k, hAt(Math.hypot(pos.getX(k), pos.getZ(k))));
+    const g = planarUV(geo, 4);
+    const gp = g.attributes.position;
+    const gn = g.attributes.normal;
+    for (let k = 0; k < gp.count; k++) {
+      const px = gp.getX(k);
+      const pz = gp.getZ(k);
+      const d = Math.hypot(px, pz);
+      const dd = d >= R || d < 1e-3 ? 0 : (prof(Math.min(R, d + 0.05)) - prof(Math.max(0, d - 0.05))) / 0.1;
+      const nx = -dd * (px / (d || 1));
+      const nz = -dd * (pz / (d || 1));
+      const l = Math.hypot(nx, 1, nz);
+      gn.setXYZ(k, nx / l, 1 / l, nz / l);
+    }
+    const m = this.mesh(g, mat, x, y, z, 0, true);
+    m.receiveShadow = true;
+    if (mapColor) this.map.push({ t: 'circle', x, z, r: R, c: mapColor });
+    return m;
+  }
+
   // Bosse arrondie (calotte sphérique) de rayon au sol r et hauteur h
   bump({ x, z, r, h, mat, y = 0, mapColor = null }) {
     const R = (r * r + h * h) / (2 * h);

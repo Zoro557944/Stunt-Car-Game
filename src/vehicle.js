@@ -20,7 +20,7 @@ export class Vehicle {
     this.dim = DIM;
     const body = new CANNON.Body({ mass: def.mass, material: materials.chassis });
     // caisse principale (du soubassement à la ligne d'épaules) + habitacle
-    const bottom = MODEL_Y + 0.15;
+    const bottom = MODEL_Y + 0.32; // dessous de caisse un peu relevé : ne frotte plus en haut des compressions (pentes, bol)
     const shoulder = MODEL_Y + 0.82;
     const roof = MODEL_Y + def.hgt - 0.05;
     body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW, (shoulder - bottom) / 2, DIM.halfL)), new CANNON.Vec3(0, (shoulder + bottom) / 2, DIM.cz));
@@ -30,6 +30,21 @@ export class Vehicle {
     body.allowSleep = false;
     body.userData = { kind: 'car' };
     this.body = body;
+    this.simTime = 0;
+    this.lastHit = null;
+    this.roofY = (MODEL_Y + 0.82 + MODEL_Y + def.hgt) / 2; // au-dessus = toit / haut de l'habitacle
+    body.addEventListener('collide', (e) => {
+      const c = e.contact;
+      if (!c) return;
+      const other = c.bi === body ? c.bj : c.bi;
+      if (other.userData && other.userData.kind === 'car') return;
+      // point de contact dans le repère de la voiture
+      const r = c.bi === body ? c.ri : c.rj;
+      const local = body.quaternion.conjugate().vmult(r);
+      const up = body.quaternion.vmult(new CANNON.Vec3(0, 1, 0));
+      const roof = local.y > this.roofY - 0.05 || up.y < 0.3;
+      this.lastHit = { t: this.simTime, roof };
+    });
 
     const grip = def.grip;
     const wheelOpts = {
@@ -196,21 +211,9 @@ export class Vehicle {
       b.applyForce(this._tmp.set(-up.x * down, -up.y * down, -up.z * down));
     }
 
-    // --- Contrôle en l'air (petites corrections pour les cascades)
-    if (contacts === 0) {
-      const k = 2.4 * this.mass;
-      const pitch = input.pitch || 0;
-      const roll = input.roll || 0;
-      const yawIn = input.yawAir || 0;
-      if (pitch || roll || yawIn) {
-        const t = this._tmp.set(
-          right.x * pitch * k + fwd.x * roll * k + up.x * yawIn * k,
-          right.y * pitch * k + fwd.y * roll * k + up.y * yawIn * k,
-          right.z * pitch * k + fwd.z * roll * k + up.z * yawIn * k,
-        );
-        b.torque.vadd(t, b.torque);
-      }
-    } else if (contacts >= 2) {
+    this.simTime += dt;
+    // (plus aucun contrôle de rotation en l'air)
+    if (contacts >= 2) {
       // Stabilisation anti-tonneau au sol
       const av = b.angularVelocity;
       const rollRate = av.dot(fwd);

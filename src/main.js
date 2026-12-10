@@ -553,13 +553,13 @@ class Game {
 
   onDaily(e) {
     if (!this.ui) return;
-    if (e.type === 'new') this.ui.toast('📅 Nouvelles quêtes du jour', '5 nouvelles quêtes à accomplir');
+    if (e.type === 'new') this.ui.toast('📅 Nouvelles quêtes du jour', '10 nouvelles quêtes à accomplir');
     else if (e.type === 'done') {
       this.save.money += e.quest.reward;
       this.ui.toast('📅 Quête du jour : ' + e.quest.title, `+${fmt(e.quest.reward)} $`, 'good');
     } else if (e.type === 'bonus') {
       this.save.money += e.reward;
-      this.ui.popup(['5/5 QUÊTES DU JOUR', `Bonus +${fmt(e.reward)} $`], '#7dff8a');
+      this.ui.popup(['10/10 QUÊTES DU JOUR', `Bonus +${fmt(e.reward)} $`], '#7dff8a');
     }
     writeSave(this.save);
   }
@@ -598,6 +598,7 @@ class Game {
           A.time = A.off;
           A.pitch = A.roll = A.yaw = 0;
           A.start = b.position.clone();
+          A.startT = car.simTime;
           A.maxH = 0;
           A.land = 0;
           A.hTimer = 0;
@@ -629,13 +630,14 @@ class Game {
     }
     if (inp.throttle === 0) A.gasLatch = false;
     if (Math.abs(inp.steer) < 0.1) A.steerLatch = false;
-    if (c >= 2) {
-      A.land += dt;
-      if (A.land > 0.05) this.land();
-    } else A.land = 0;
+    // la voiture retouche quelque chose : roue au sol, ou choc de la carrosserie depuis le décollage
+    const hit = car.lastHit && car.lastHit.t > A.startT ? car.lastHit : null;
+    if (c >= 1 || hit) this.land(!!(hit && hit.roof));
   }
 
-  land() {
+  // Fin de saut : dès que la voiture retouche quelque chose (roue ou carrosserie).
+  // Toit (ou voiture sur le côté / à l'envers) touché => CRASH, rien n'est encaissé.
+  land(crash = false) {
     const A = this.air;
     const car = this.car;
     const S = this.save.stats;
@@ -645,21 +647,15 @@ class Game {
     const t = A.time;
     const dist = Math.hypot(b.position.x - A.start.x, b.position.z - A.start.z);
     const { up } = car.axes();
-    const upright = up.y > 0.55;
-    const tol = 0.7;
-    const turns = (a) => Math.floor((Math.abs(a) + tol) / (Math.PI * 2));
-    const flips = turns(A.pitch);
-    const rolls = turns(A.roll);
-    const spins = turns(A.yaw);
     const zone = this.zone.id;
-    S.totalAir += t;
-    S.maxHeight = Math.max(S.maxHeight, A.maxH);
     if (t < 0.7) return;
-    if (!upright) {
+    if (crash || up.y < 0.55) {
       S.crashes++;
-      this.ui.popup(['CRASH !', `${t.toFixed(1)} s en l'air`], '#ff5a5a');
+      this.ui.popup(['CRASH !', `${t.toFixed(1)} s en l'air · rien d'encaissé`], '#ff5a5a');
       return;
     }
+    S.totalAir += t;
+    S.maxHeight = Math.max(S.maxHeight, A.maxH);
     // atterrissage sur un toit ?
     let roof = null;
     for (const wi of car.vehicle.wheelInfos) {
@@ -671,20 +667,15 @@ class Game {
     S.jumps++;
     S.maxAir = Math.max(S.maxAir, t);
     S.maxJumpDist = Math.max(S.maxJumpDist, dist);
-    S.flips += flips;
-    S.rolls += rolls;
-    S.spins += spins;
-    S.maxFlipsOne = Math.max(S.maxFlipsOne, flips);
-    S.maxRollsOne = Math.max(S.maxRollsOne, rolls);
-    S.maxTricksOne = Math.max(S.maxTricksOne, flips + rolls + spins);
     S.zoneJumps[zone] = (S.zoneJumps[zone] || 0) + 1;
     S.zoneMaxAir[zone] = Math.max(S.zoneMaxAir[zone] || 0, t);
     if (clean) S.cleanLandings++;
-    let money = t * t * 10 + t * 12 + dist * 0.8 + flips * 150 + rolls * 120 + spins * 100;
+    // records du jour (quêtes du jour)
+    this.quests.noteDaily('jumpDist', dist);
+    this.quests.noteDaily('height', A.maxH);
+    this.quests.noteDaily('air', t);
+    let money = t * t * 16 + t * 20 + dist * 1.3;
     const lines = [`SAUT ${t.toFixed(1)} s`, `${Math.round(dist)} m · hauteur ${Math.round(A.maxH)} m`];
-    if (flips) lines.push(`SALTO${flips > 1 ? ' x' + flips : ''} !`);
-    if (rolls) lines.push(`TONNEAU${rolls > 1 ? ' x' + rolls : ''} !`);
-    if (spins) lines.push(`VRILLE 360°${spins > 1 ? ' x' + spins : ''} !`);
     if (roof) {
       S.roofLandings++;
       const first = !S.roofs[roof.id];
@@ -699,7 +690,7 @@ class Game {
     money = Math.round(money);
     this.earn(money);
     lines.push(`+${fmt(money)} $`);
-    this.ui.popup(lines, flips + rolls + spins > 0 ? '#7df9ff' : '#ffd400');
+    this.ui.popup(lines, '#ffd400');
     this.quests.check();
   }
 
@@ -708,6 +699,7 @@ class Game {
     const S = this.save.stats;
     const kmh = Math.abs(car.speed) * 3.6;
     if (kmh > S.maxSpeed) S.maxSpeed = kmh;
+    if (kmh > ((this.save.daily && this.save.daily.max && this.save.daily.max.speed) || 0)) this.quests.noteDaily('speed', kmh);
     const z = this.zone.id;
     if (kmh > (S.zoneMaxSpeed[z] || 0)) S.zoneMaxSpeed[z] = kmh;
     if (car.groundContacts > 0) {
@@ -715,7 +707,7 @@ class Game {
       S.totalDist += d;
       const brand = car.def.brand;
       S.brandDist[brand] = (S.brandDist[brand] || 0) + d;
-      if (kmh > 10) this.earn(d * (0.025 + Math.abs(car.speed) / 3000));
+      if (kmh > 10) this.earn(d * (0.04 + Math.abs(car.speed) / 2000));
     }
     if (car.nitroActive) S.nitroTime += dt;
     // drift
@@ -1137,7 +1129,10 @@ class Game {
       const A = this.air;
       const ctl = { ...inp };
       if (A.on) {
-        ctl.pitch = (inp.brake ? 1 : 0) - (inp.throttle && !A.gasLatch ? 1 : 0);
+        // plus aucun contrôle de rotation en l'air
+        ctl.pitch = 0;
+        ctl.roll = 0;
+        ctl.yawAir = 0;
         if (A.steerLatch) {
           ctl.roll = 0;
           ctl.yawAir = 0;

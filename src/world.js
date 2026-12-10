@@ -11,7 +11,7 @@ export const MAP_HALF = 1150;
 export const ZONES = [
   { id: 'park', name: 'Parc central', x0: -63, x1: 63, z0: -63, z1: 63 },
   { id: 'city', name: 'Ville', x0: -285, x1: 285, z0: -285, z1: 285 },
-  { id: 'airport', name: 'Aéroport', x0: -650, x1: 650, z0: -930, z1: -555 },
+  { id: 'airport', name: 'Aéroport', x0: -650, x1: 650, z0: -1026, z1: -555 },
   { id: 'stunt', name: 'Stunt Park', x0: 570, x1: 930, z0: -180, z1: 180 },
   { id: 'dirt', name: 'Champ de terre', x0: -930, x1: -570, z0: -180, z1: 180 },
   { id: 'hills', name: 'Collines', x0: -350, x1: 350, z0: 640, z1: 1000 },
@@ -33,6 +33,7 @@ export const SPAWNS = [
 ];
 
 export function buildWorld(scene, world, groundMat, assets = {}) {
+  const extraStars = [];
   const T = makeTextures();
   const G = groundTextures();
   const RD = roadTexture();
@@ -126,10 +127,6 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   // ---------------- Routes principales ----------------
   const RW = 16;
   const roads = [
-    [-1050, -1050, 1050, -1050],
-    [-1050, 1050, 1050, 1050],
-    [-1050, -1050, -1050, 1050],
-    [1050, -1050, 1050, 1050],
     [-1050, 0, -930, 0],
     [-570, 0, -277, 0],
     [277, 0, 570, 0],
@@ -143,9 +140,60 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   // petits tremplins le long des routes
   for (const [x, z, dir] of [
     [-420, 10, 'W'], [420, -10, 'E'], [-10, -420, 'N'], [10, 420, 'S'],
-    [-1050, -500, 'N'], [-1050, 500, 'S'], [1050, 500, 'N'], [1050, -500, 'S'],
-    [-500, -1050, 'E'], [500, 1050, 'W'], [500, -1050, 'W'], [-500, 1050, 'E'],
   ]) kicker(x, z, dir, { w: 8, L: 10, h: 2 });
+
+  // ---------------- AUTOROUTE GÉANTE (tour complet de la carte) ----------------
+  // 2 x 3 voies : deux chaussées de 16 m séparées par un terre-plein en béton, glissières de chaque côté,
+  // ouvertures aux échangeurs (routes vers le centre) et aux virages.
+  {
+    const RING = 1050;
+    const HO = 10; // décalage des chaussées par rapport à l'axe
+    const HWID = 16;
+    const ext = HO + HWID / 2;
+    const metal = std({ color: '#c9ced4', roughness: 0.35, metalness: 0.85 });
+    const runs = (from, to, gaps) => {
+      // segments [a,b] de from à to en évitant les ouvertures gaps = [[c, demi-largeur]...]
+      const cut = [];
+      let a = from;
+      for (const [c, hw] of gaps.sort((p, q) => p[0] - q[0])) {
+        if (c - hw > a) cut.push([a, c - hw]);
+        a = Math.max(a, c + hw);
+      }
+      if (to > a) cut.push([a, to]);
+      return cut;
+    };
+    for (const side of [-1, 1]) {
+      for (const horiz of [true, false]) {
+        const c = side * RING; // z (horizontal) ou x (vertical) de l'axe
+        for (const o of [-HO, HO]) {
+          if (horiz) B.road(-RING - ext, c + o, RING + ext, c + o, HWID, M.road, 0.06);
+          else B.road(c + o, -RING - ext, c + o, RING + ext, HWID, M.road, 0.065);
+        }
+        // terre-plein central (béton) avec ouvertures aux échangeurs (0) et aux virages
+        for (const [a, b] of runs(-RING + 30, RING - 30, [[0, 22]])) {
+          const mid = (a + b) / 2;
+          const len = b - a;
+          if (horiz) B.box({ x: mid, z: c, w: len, h: 0.9, d: 1.4, mat: M.concreteSolid, uvScale: 6 });
+          else B.box({ x: c, z: mid, w: 1.4, h: 0.9, d: len, mat: M.concreteSolid, uvScale: 6 });
+        }
+        // glissières : côté extérieur continu, côté intérieur ouvert aux échangeurs
+        for (const [edge, gaps] of [[side * (ext + 1.2), []], [-side * (ext + 1.2), [[0, 16]]]]) {
+          for (const [a, b] of runs(-RING + 40, RING - 40, gaps)) {
+            const mid = (a + b) / 2;
+            const len = b - a;
+            if (horiz) B.box({ x: mid, z: c + edge, w: len, h: 0.85, d: 0.35, mat: metal, uvScale: 2 });
+            else B.box({ x: c + edge, z: mid, w: 0.35, h: 0.85, d: len, mat: metal, uvScale: 2 });
+          }
+        }
+        // tremplins sur la chaussée extérieure
+        for (const t of [-500, 500]) {
+          const dir = horiz ? (t > 0 ? 'W' : 'E') : t > 0 ? 'N' : 'S';
+          if (horiz) kicker(t, c + side * HO, dir, { w: 10, L: 12, h: 2.4, mat: M.rampRed });
+          else kicker(c + side * HO, t, dir, { w: 10, L: 12, h: 2.4, mat: M.rampRed });
+        }
+      }
+    }
+  }
 
   // ---------------- VILLE ----------------
   B.ground({ x: 0, z: 0, w: 570, d: 570, mat: M.concrete, y: 0.02, mapColor: '#9a9ca0' });
@@ -176,11 +224,12 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
         for (let b = 0; b < nz; b++) {
           const cx = ix0 + lw * (a + 0.5);
           const cz = iz0 + ld * (b + 0.5);
-          const w = lw - R(4, 9);
-          const d = ld - R(4, 9);
+          // passages plus larges entre les immeubles (on peut s'y faufiler et y sauter)
+          const w = lw - R(10, 14);
+          const d = ld - R(10, 14);
           style++;
           // Quelques petits immeubles accessibles par une rampe
-          const lowRamp = (a === 0 || a === nx - 1) && rnd() < 0.22;
+          const lowRamp = (a === 0 || a === nx - 1) && rnd() < 0.38;
           if (lowRamp) {
             const h = R(5, 7);
             const fromWest = a === 0;
@@ -198,6 +247,34 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
           building(cx, cz, w, d, h, style);
         }
       }
+      // tremplins dans les passages entre les immeubles
+      for (let a = 0; a < nx - 1; a++) {
+        if (rnd() < 0.55) {
+          const ax = ix0 + lw * (a + 1);
+          const az = iz0 + (iz1 - iz0) * (0.3 + rnd() * 0.4);
+          kicker(ax, az, rnd() < 0.5 ? 'N' : 'S', { w: 5, L: 7, h: 1.5, mat: rnd() < 0.5 ? M.rampRed : M.ramp });
+        }
+      }
+      for (let b = 0; b < nz - 1; b++) {
+        if (rnd() < 0.55) {
+          const az = iz0 + ld * (b + 1);
+          const ax = ix0 + (ix1 - ix0) * (0.3 + rnd() * 0.4);
+          kicker(ax, az, rnd() < 0.5 ? 'E' : 'W', { w: 5, L: 7, h: 1.5, mat: rnd() < 0.5 ? M.rampRed : M.ramp });
+        }
+      }
+    }
+  }
+  // tremplins dans les rues (sur une voie : on peut les éviter), dans les deux sens
+  for (let si = 0; si < RP.length; si++) {
+    const p = RP[si];
+    for (let k = 0; k < RP.length - 1; k++) {
+      if (rnd() > 0.6) continue;
+      const mid = (RP[k] + RP[k + 1]) / 2 + (rnd() - 0.5) * 30;
+      const lane = (k + si) % 2 ? 3.5 : -3.5;
+      const big = rnd() < 0.3;
+      const opts = { w: 6, L: big ? 12 : 9, h: big ? 2.6 : 1.8, mat: big ? M.rampRed : M.ramp };
+      if (rnd() < 0.5) kicker(mid, p + lane, (k + si) % 2 ? 'E' : 'W', opts);
+      else kicker(p + lane, mid, (k + si) % 2 ? 'N' : 'S', opts);
     }
   }
 
@@ -247,7 +324,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   }
 
   // ---------------- AÉROPORT ----------------
-  B.ground({ x: 0, z: -742, w: 1300, d: 375, mat: M.concrete, y: 0.02, mapColor: '#a9abaa' });
+  B.ground({ x: 0, z: -790.5, w: 1300, d: 471, mat: M.concrete, y: 0.02, mapColor: '#a9abaa' });
   {
     // piste principale
     const geo = new THREE.PlaneGeometry(1240, 60).rotateX(-Math.PI / 2);
@@ -364,6 +441,43 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     stars.push([292, 9.5, -890]);
   }
 
+  // --- Aéroport : grand bol (on plonge dedans et on ressort à toute vitesse par-dessus le rebord) ---
+  const BOWL = { x: -380, z: -960, R: 28, H: 11, L: 40 };
+  B.radial({
+    x: BOWL.x,
+    z: BOWL.z,
+    R: BOWL.R + BOWL.L,
+    top: BOWL.H,
+    // intérieur : fond plat puis paroi qui se redresse jusqu'au rebord ; extérieur : pente douce pour y monter
+    prof: (d) => (d <= BOWL.R ? BOWL.H * Math.pow(d / BOWL.R, 3) : BOWL.H * 0.5 * (1 + Math.cos((Math.PI * (d - BOWL.R)) / BOWL.L))),
+    mat: M.rampBlue,
+    es: 1,
+    seg: 150,
+    tag: { kind: 'ramp' },
+    mapColor: '#7fb8ff',
+  });
+  extraStars.push([BOWL.x, 3, BOWL.z], [BOWL.x + BOWL.R + 2, BOWL.H + 6, BOWL.z]);
+
+  // --- Aéroport : champ de tremplins dans tous les sens (au sud de la piste) ---
+  for (let row = 0; row < 2; row++) {
+    for (let k = 0; k < 21; k++) {
+      const x = -630 + k * 26 + (row ? 13 : 0);
+      const z = row ? -900 : -876;
+      if (Math.hypot(x - BOWL.x, z - BOWL.z) < BOWL.R + BOWL.L + 12) continue;
+      const big = rnd() < 0.35;
+      B.wedge({ x, z, w: big ? 9 : 7, L: big ? 13 : 9, h: big ? 3 : 1.8, rot: Math.floor(rnd() * 8) * (Math.PI / 4), mat: rnd() < 0.5 ? M.rampRed : M.ramp });
+    }
+  }
+  // tremplins en diagonale sur les côtés de la piste
+  for (const [x, z, a] of [[-560, -795, 0.6], [-200, -845, -0.5], [180, -795, 2.6], [470, -845, -2.4], [-40, -795, 3.7], [300, -845, 0.9]]) {
+    B.wedge({ x, z, w: 10, L: 14, h: 2.6, rot: a, mat: M.rampRed });
+  }
+
+  // --- Aéroport : grands tremplins rouges qui envoient vers les toits ---
+  hangars.forEach(([x, h]) => B.wedge({ x, z: -640, w: 14, L: 24, h: Math.max(6, h - 3), rot: DIRS.N, mat: M.rampRed }));
+  for (const x of [-60, 60]) B.wedge({ x, z: -652, w: 14, L: 26, h: 9, rot: DIRS.N, mat: M.rampRed });
+  B.wedge({ x: -300, z: -625, w: 12, L: 20, h: 6, rot: DIRS.N, mat: M.rampRed }); // vers la tour de contrôle (pour les plus fous)
+
   // ---------------- STUNT PARK ----------------
   B.ground({ x: 750, z: 0, w: 360, d: 360, mat: M.concrete, y: 0.03, mapColor: '#b8bab8' });
   // Méga tremplin : montée -> plateforme 30 m -> descente -> kicker
@@ -450,19 +564,19 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   const inZone = (x, z, m = 10) =>
     ZONES.some((zn) => x > zn.x0 - m && x < zn.x1 + m && z > zn.z0 - m && z < zn.z1 + m);
   const nearRoad = (x, z) =>
-    Math.abs(z) < 16 || Math.abs(x) < 16 || Math.abs(Math.abs(x) - 1050) < 16 || Math.abs(Math.abs(z) - 1050) < 16;
+    Math.abs(z) < 16 || Math.abs(x) < 16 || Math.abs(Math.abs(x) - 1050) < 26 || Math.abs(Math.abs(z) - 1050) < 26;
   for (let k = 0; k < 140; k++) {
     const x = R(-1120, 1120);
     const z = R(-1120, 1120);
     const r = R(6, 22);
     if (inZone(x, z, r + 5) || nearRoad(x, z)) continue;
-    if (Math.abs(Math.abs(x) - 1050) < r + 12 || Math.abs(Math.abs(z) - 1050) < r + 12 || Math.abs(x) < r + 12 || Math.abs(z) < r + 12) continue;
+    if (Math.abs(Math.abs(x) - 1050) < r + 24 || Math.abs(Math.abs(z) - 1050) < r + 24 || Math.abs(x) < r + 12 || Math.abs(z) < r + 12) continue;
     B.hill({ x, z, r, h: R(0.8, Math.min(5, r * 0.22)), mat: M.hill });
   }
   // Arbres (instancés)
   const treePos = [];
   const treeOk = (x, z) =>
-    !(inZone(x, z, 6) || nearRoad(x, z) || Math.abs(Math.abs(x) - 1050) < 14 || Math.abs(Math.abs(z) - 1050) < 14 || Math.abs(x) > 1140 || Math.abs(z) > 1140);
+    !(inZone(x, z, 6) || nearRoad(x, z) || Math.abs(Math.abs(x) - 1050) < 26 || Math.abs(Math.abs(z) - 1050) < 26 || Math.abs(x) > 1140 || Math.abs(z) > 1140);
   for (let k = 0; k < 1200 && treePos.length < 450; k++) {
     const x = R(-1130, 1130);
     const z = R(-1130, 1130);
@@ -504,7 +618,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     const z = R(-1110, 1110);
     const r = R(4, 11);
     if (inZone(x, z, r + 8) || !treeOk(x, z)) continue;
-    if (Math.abs(Math.abs(x) - 1050) < r + 14 || Math.abs(Math.abs(z) - 1050) < r + 14 || Math.abs(x) < r + 14 || Math.abs(z) < r + 14) continue;
+    if (Math.abs(Math.abs(x) - 1050) < r + 26 || Math.abs(Math.abs(z) - 1050) < r + 26 || Math.abs(x) < r + 14 || Math.abs(z) < r + 14) continue;
     if (treePos.some(([tx, tz]) => (tx - x) ** 2 + (tz - z) ** 2 < (r + 4) ** 2)) continue;
     // parfois une série de bosses (rythmique)
     if (rnd() < 0.3) {
@@ -555,8 +669,9 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   const isGrass = (x, z) => {
     if (Math.abs(x) < 61 && Math.abs(z) < 61) return true; // parc
     if (Math.abs(x) > 1140 || Math.abs(z) > 1140) return false;
-    if (nearRoad(x, z) || Math.abs(Math.abs(x) - 1050) < 10 || Math.abs(Math.abs(z) - 1050) < 10) return false;
+    if (nearRoad(x, z) || Math.abs(Math.abs(x) - 1050) < 22 || Math.abs(Math.abs(z) - 1050) < 22) return false;
     return !ZONES.some((zn) => zn.id !== 'hills' && zn.id !== 'park' && x > zn.x0 - 2 && x < zn.x1 + 2 && z > zn.z0 - 2 && z < zn.z1 + 2);
   };
+  stars.push(...extraStars);
   return { builder: B, stars, map: B.map, trees: B.trees, isGrass };
 }

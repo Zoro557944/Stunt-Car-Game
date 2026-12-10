@@ -453,7 +453,7 @@ export class UI {
     const nd = daily.filter((q) => qm.dailyDone(q)).length;
     const ms = qm.dailyTimeLeft();
     const left = `${Math.floor(ms / 3600000)} h ${String(Math.floor((ms % 3600000) / 60000)).padStart(2, '0')}`;
-    const dailyHtml = `<h3>📅 Quêtes du jour <span class="dleft">${nd}/${daily.length} · nouvelles quêtes dans ${left} · bonus 5/5 : +${fmt(DAILY_BONUS)} $${qm.save.daily.bonus ? ' ✔' : ''}</span></h3>
+    const dailyHtml = `<h3>📅 Quêtes du jour <span class="dleft">${nd}/${daily.length} · nouvelles quêtes dans ${left} · bonus ${daily.length}/${daily.length} : +${fmt(DAILY_BONUS)} $${qm.save.daily.bonus ? ' ✔' : ''}</span></h3>
       <div class="qgrid">${daily
         .map((q) => {
           const d = qm.dailyDone(q);
@@ -563,7 +563,7 @@ export class UI {
         <tr><td>J</td><td>Quêtes</td></tr>
         <tr><td>M</td><td>Carte / téléportation</td></tr>
         <tr><td>Échap / P</td><td>Pause & options</td></tr>
-        <tr><td>En l'air</td><td>↓ / S : cabrer (salto arrière) · ↑ / Z (ré-appuyer) : piquer · ←/→ : tonneau · Espace + ←/→ : vrille</td></tr>
+        <tr><td>En l'air</td><td>La voiture ne se pilote pas en l'air : le saut est encaissé dès que tu retouches le sol. Un choc sur le toit = CRASH, rien n'est encaissé.</td></tr>
         <tr><td>Souris</td><td>Clic-glisser pour regarder autour (caméra orbite), molette pour zoomer</td></tr>
       </table>
       <p class="muted">Gagne de l'argent en roulant (plus tu vas vite, plus tu gagnes), en sautant, en faisant des figures, des drifts, en atterrissant sur les toits et en terminant des quêtes. Ta progression est sauvegardée automatiquement.</p>

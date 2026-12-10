@@ -42,30 +42,31 @@ ce qui passe dans l'offre gratuite de Netlify.
 | R | Remettre la voiture sur ses roues |
 | G / J / M | Garage / Quêtes / Carte (téléportation) |
 | Échap / P | Pause & options |
-| En l'air | S/↓ : cabrer (salto arrière) · Z/↑ (ré-appuyer) : piquer · ←/→ : tonneau · Espace+←/→ : vrille |
+| En l'air | Pas de pilotage en l'air : le saut est encaissé dès que la voiture retouche le sol ; choc sur le toit = CRASH (rien n'est encaissé) |
 | Souris | Clic-glisser pour regarder autour, molette pour zoomer (caméra orbite) |
 
 Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
 
 ## 🌍 La carte
 
-- **Ville** : immeubles, petits immeubles accessibles par rampe, **parcours sur les toits** (sauter de toit en toit), **parking à étages**.
+- **Ville** : rues dans tous les sens avec des **tremplins dans les rues** et **dans les passages entre les immeubles**, petits immeubles accessibles par rampe, **parcours sur les toits** (sauter de toit en toit), **parking à étages**.
 - **Parc central** au milieu de la ville : terrain d'herbe avec des bosses de toutes tailles et une colline.
-- **Aéroport** : piste avec tremplins (dont un méga tremplin), rampes jusqu'au **toit du terminal**, sauts de toit en toit sur les **hangars**, saut par-dessus un **avion**, parc à conteneurs.
+- **Aéroport** : piste avec tremplins (dont un méga tremplin), **champ de tremplins orientés dans tous les sens**, **grands tremplins rouges** vers les toits des hangars et du terminal, **grand bol** (on plonge dedans et on ressort à toute vitesse), saut par-dessus un **avion**, parc à conteneurs.
 - **Stunt Park** : méga tremplin de 30 m, saut par-dessus les bus, saut sur un bâtiment, table pyramide, champ de kickers, quarter pipes.
 - **Champ de terre** : bosses en série, dunes, tremplins de terre.
-- **Collines** et **campagne** : grandes collines, **bosses de terre dans l'herbe** (seules ou en série), forêts de feuillus et de sapins, autoroute périphérique avec tremplins.
+- **Collines** et **campagne** : grandes collines, **bosses de terre dans l'herbe** (seules ou en série), forêts de feuillus et de sapins.
+- **Autoroute géante** qui fait le tour de la carte : 2 × 2 voies, terre-plein central, glissières, tremplins rouges.
 - **Montagnes** en relief à l'horizon (roche, herbe, neige), ciel physique, brume, herbe en 3D autour de la voiture, traces de pneus et fumée.
 - **30+ étoiles dorées** cachées (certaines sur les toits ou en plein vol).
 
 ## 💰 Argent & progression
 
-- Tu gagnes de l'argent **en roulant** (plus tu vas vite, plus tu gagnes), en **sautant** (temps en l'air, distance),
-  en faisant des **figures** (saltos, tonneaux, vrilles), des **drifts**, en **atterrissant sur des toits**
-  et en trouvant des étoiles.
-- **126 quêtes** : distance (1 à 500 km), vitesse, temps en l'air, longueur de saut, nombre de sauts, hauteur,
-  figures, atterrissages parfaits, toits précis, exploration des zones, drift, argent gagné, collection de voitures,
-  marques (Lanzarotti, Ferrano…), étoiles, nitro, défis par zone, combos…
+- Tu gagnes de l'argent **en roulant** (plus tu vas vite, plus tu gagnes) et **en sautant** (temps en l'air, distance),
+  en **atterrissant sur des toits** et en trouvant des étoiles.
+- **Sauts** : pas de pilotage en l'air. Le saut est encaissé **dès que la voiture retouche le sol** ;
+  si c'est le **toit** (ou la voiture sur le côté) qui touche : **CRASH**, rien n'est encaissé.
+- **Quêtes** : distance parcourue, vitesse max, longueur, hauteur et durée de saut.
+- **10 quêtes du jour** (renouvelées à minuit), **10 000 $ chacune**, et **25 000 $ de bonus** quand les 10 sont faites.
 - **20 supercars en vrais modèles 3D** (carrosserie, jantes et **habitacle réels**), avec des **noms modifiés** :
   Pfalzer Kayman S (gratuite) · Chevalier Corsa C8 Cabriolet · Audax R-8 V10 · Maserotti GranTurismo MC ·
   Nisaru GT-X R35 Aimgain · Ashton Marlin Vanguard Roadster · Ferrano F-50 · Ferrano 4.5 Italia · Pfalzer 9X1 Turbo S ·
