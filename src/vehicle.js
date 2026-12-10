@@ -200,14 +200,15 @@ export class Vehicle {
     }
 
     // --- Aérodynamique : traînée + appui
-    const dragMag = this.dragK * speed * speed + (contacts > 0 ? this.mass * 0.12 : 0);
+    // dans le grand bol (« bug » de vitesse) : plus de traînée, la voiture peut monter jusqu'à 600 km/h
+    const dragMag = this.bowlMode ? 0 : this.dragK * speed * speed + (contacts > 0 ? this.mass * 0.12 : 0);
     if (speed > 0.1) {
       this._tmp.copy(vel);
       this._tmp.scale(-dragMag / speed, this._tmp);
       b.applyForce(this._tmp);
     }
-    if (contacts > 0) {
-      const down = 0.9 * speed * speed * this.def.grip; // appui aéro
+    if (contacts > 0 && !this.bowlMode) {
+      const down = 0.9 * speed * speed * this.def.grip; // appui aéro (coupé dans le bol : sinon les suspensions s'écrasent)
       b.applyForce(this._tmp.set(-up.x * down, -up.y * down, -up.z * down));
     }
 

@@ -109,6 +109,7 @@ class Game {
     console.info('collisions regroupées :', pm.before, '→', pm.after, 'corps');
     console.info('décor regroupé :', bs.before, '→', bs.after, 'objets');
     this.trees = w.trees;
+    this.bowl = w.bowl;
     this.setupStars(w.stars);
     this.grass = new GrassField(this.scene, w.isGrass);
     this.effects = new Effects(this.scene);
@@ -950,6 +951,84 @@ class Game {
     }
   }
 
+  // « Bug » du grand bol : sur la paroi, tant qu'on accélère, la voiture reste collée au mur (force
+  // centripète) et gagne de la vitesse à chaque tour, jusqu'à 600 km/h. On lâche, ou on monte au rebord :
+  // éjection à pleine vitesse.
+  bowlAssist(dt, ctl) {
+    const car = this.car;
+    const B = this.bowl;
+    const wasOn = car.bowlMode && car.bowlAssisted;
+    car.bowlMode = false;
+    car.bowlAssisted = false;
+    // juste après avoir lâché l'accélérateur à grande vitesse : l'élan n'est pas freiné par l'air
+    // pendant 1,5 s, la voiture monte la paroi et passe par-dessus le rebord
+    if (wasOn && !(ctl.throttle > 0) && car.body.velocity.length() > 70) this.bowlLaunch = 1.5;
+    if (this.bowlLaunch > 0) {
+      this.bowlLaunch -= dt;
+      car.bowlMode = true; // (pas de traînée, pas de force du bol)
+      return;
+    }
+    if (!B) return;
+    const b = car.body;
+    const dx = b.position.x - B.x;
+    const dz = b.position.z - B.z;
+    const d = Math.hypot(dx, dz);
+    this.bowlGrace = Math.max(0, (this.bowlGrace || 0) - dt);
+    if (d < 12 || d > B.R) return; // seulement sur la paroi intérieure
+    // hauteur et pente de la paroi à cet endroit (profil h = H (d/R)^4)
+    const surf = B.H * Math.pow(d / B.R, 4);
+    const slope = (4 * B.H * Math.pow(d, 3)) / Math.pow(B.R, 4);
+    const above = b.position.y + MODEL_Y - surf; // bas des roues au-dessus de la paroi
+    let on = 0;
+    for (const wi of car.vehicle.wheelInfos) {
+      const bd = wi.isInContact && wi.raycastResult.body;
+      if (bd && bd.userData && bd.userData.kind === 'bowl') on++;
+    }
+    if (on >= 2) this.bowlGrace = 0.4;
+    else if (!(this.bowlGrace > 0 && above < 3)) return; // petits rebonds tolérés
+    const rx = dx / d;
+    const rz = dz / d;
+    const v = b.velocity;
+    const vt = -v.x * rz + v.z * rx; // vitesse tangentielle (sens du tour)
+    const sgn = Math.sign(vt) || 1;
+    const sp = Math.abs(vt);
+    if (sp < 12 || !(ctl.throttle > 0)) return; // on lâche l'accélérateur : plus collé, éjection
+    car.bowlMode = true;
+    car.bowlAssisted = true;
+    const m = car.mass;
+    const VMAX = 600 / 3.6;
+    // 1) poussée dans le sens du tour (accélère jusqu'à 600 km/h)
+    if (ctl.throttle > 0 && sp < VMAX) {
+      const a = 12 * (1 - sp / (VMAX * 1.08));
+      b.applyForce(new CANNON.Vec3(-rz * sgn * a * m, 0, rx * sgn * a * m));
+    }
+    // 2) collée à la paroi : force centripète vers le centre du bol…
+    const ac = Math.min((sp * sp) / d, 1200);
+    b.applyForce(new CANNON.Vec3(-rx * ac * m, 0, -rz * ac * m));
+    // … plus un plaquage contre la paroi, d'autant plus fort qu'on va vite
+    const nl = Math.hypot(slope, 1);
+    const nx = (-slope * rx) / nl;
+    const ny = 1 / nl;
+    const nz = (-slope * rz) / nl;
+    const glue = m * 3;
+    b.applyForce(new CANNON.Vec3(-nx * glue, -ny * glue, -nz * glue));
+    // pas de décollage de la paroi tant qu'on tourne (les petites bosses ne nous éjectent plus)
+    const vn = v.x * nx + v.y * ny + v.z * nz;
+    if (vn > 1) {
+      v.x -= nx * (vn - 1);
+      v.y -= ny * (vn - 1);
+      v.z -= nz * (vn - 1);
+    }
+    // la voiture pivote avec le cercle (à ces vitesses le volant ne suffit plus) : elle reste alignée
+    // sur la paroi ; le joueur peut encore monter / descendre sur le mur avec la direction
+    const av = b.angularVelocity;
+    const wDes = (-sgn * sp) / d - ctl.steer * 0.6;
+    av.y += (wDes - av.y) * Math.min(1, dt * 12);
+    // 3) limite à 600 km/h
+    const tot = Math.hypot(v.x, v.y, v.z);
+    if (tot > VMAX) v.scale(VMAX / tot, v);
+  }
+
   // Garage : la caméra tourne lentement autour de la voiture en restant sur des angles dégagés (jamais
   // derrière un immeuble) ; l'image est décalée pour que la voiture apparaisse à côté du menu
   // (à gauche en paysage, en haut en portrait).
@@ -1158,6 +1237,7 @@ class Game {
       while (this.acc >= F && n < maxN) {
         this.car.update(ctl, F);
         this.car.preventTunnel(this.world, F);
+        this.bowlAssist(F, ctl);
         this.world.step(F);
         this.acc -= F;
         n++;

@@ -15,6 +15,7 @@ export const ZONES = [
   { id: 'stunt', name: 'Stunt Park', x0: 570, x1: 930, z0: -180, z1: 180 },
   { id: 'dirt', name: 'Champ de terre', x0: -930, x1: -570, z0: -180, z1: 180 },
   { id: 'hills', name: 'Collines', x0: -350, x1: 350, z0: 640, z1: 1000 },
+  { id: 'bowl', name: 'Grand bol', x0: -906, x1: -694, z0: -1006, z1: -794 },
 ];
 
 export function zoneAt(x, z) {
@@ -443,22 +444,26 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     stars.push([292, 9.5, -890]);
   }
 
-  // --- Aéroport : grand bol (on plonge dedans et on ressort à toute vitesse par-dessus le rebord) ---
+  // ancien emplacement du bol (gardé pour les tirages au sort : le reste de la carte ne bouge pas)
   const BOWL = { x: -380, z: -960, R: 28, H: 11, L: 40 };
+  // --- GRAND BOL (à l'ouest de l'aéroport) : 200 m de large ; en tournant sur la paroi on accélère
+  //     jusqu'à 600 km/h (voir Game.bowlAssist), puis on peut ressortir par-dessus le rebord ---
+  const BIG = { x: -800, z: -900, R: 55, H: 16, L: 45 };
+  B.ground({ x: BIG.x, z: BIG.z, w: 2 * (BIG.R + BIG.L) + 12, d: 2 * (BIG.R + BIG.L) + 12, mat: M.concrete, y: 0.02, mapColor: '#a9abaa' });
   B.radial({
-    x: BOWL.x,
-    z: BOWL.z,
-    R: BOWL.R + BOWL.L,
-    top: BOWL.H,
+    x: BIG.x,
+    z: BIG.z,
+    R: BIG.R + BIG.L,
+    top: BIG.H,
     // intérieur : fond plat puis paroi qui se redresse jusqu'au rebord ; extérieur : pente douce pour y monter
-    prof: (d) => (d <= BOWL.R ? BOWL.H * Math.pow(d / BOWL.R, 3) : BOWL.H * 0.5 * (1 + Math.cos((Math.PI * (d - BOWL.R)) / BOWL.L))),
+    prof: (d) => (d <= BIG.R ? BIG.H * Math.pow(d / BIG.R, 4) : BIG.H * 0.5 * (1 + Math.cos((Math.PI * (d - BIG.R)) / BIG.L))),
     mat: M.rampBlue,
-    es: 1,
-    seg: 150,
-    tag: { kind: 'ramp' },
+    es: 0.8,
+    seg: 220,
+    tag: { kind: 'bowl' },
     mapColor: '#7fb8ff',
   });
-  extraStars.push([BOWL.x, 3, BOWL.z], [BOWL.x + BOWL.R + 2, BOWL.H + 6, BOWL.z]);
+  extraStars.push([BIG.x, 3, BIG.z], [BIG.x + BIG.R + 2, BIG.H + 6, BIG.z]);
 
   // (tirages au sort de l'ancien champ de tremplins conservés : le reste de la carte ne bouge pas)
   for (let row = 0; row < 2; row++) {
@@ -684,5 +689,5 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     return !ZONES.some((zn) => zn.id !== 'hills' && zn.id !== 'park' && x > zn.x0 - 2 && x < zn.x1 + 2 && z > zn.z0 - 2 && z < zn.z1 + 2);
   };
   stars.push(...extraStars);
-  return { builder: B, stars, map: B.map, trees: B.trees, isGrass };
+  return { builder: B, stars, map: B.map, trees: B.trees, isGrass, bowl: { x: -800, z: -900, R: 55, H: 16 } };
 }
