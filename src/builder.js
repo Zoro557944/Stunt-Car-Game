@@ -193,7 +193,7 @@ export class Builder {
 
   // Surface de révolution quelconque (profil prof(d) pour d de 0 à R) : collision par champ de hauteurs,
   // visuel lissé. Sert au grand bol de l'aéroport.
-  radial({ x, z, R, top, prof, mat, y = 0, es = 1, seg = 120, tag = { kind: 'ramp' }, mapColor = null }) {
+  radial({ x, z, R, top, bottom = 0, prof, mat, y = 0, es = 1, seg = 120, tag = { kind: 'ramp' }, mapColor = null }) {
     const n = Math.ceil((2 * R) / es) + 1;
     const e = (2 * R) / (n - 1);
     const data = [];
@@ -208,7 +208,7 @@ export class Builder {
     const body = new CANNON.Body({ mass: 0, material: this.groundMat });
     const hf = new CANNON.Heightfield(data, { elementSize: e });
     hf.calculateWorldAABB = (pos, quat, min, max) => {
-      min.set(pos.x, pos.y - 1, pos.z - 2 * R);
+      min.set(pos.x, pos.y - bottom - 1, pos.z - 2 * R);
       max.set(pos.x + 2 * R, pos.y + top + 1, pos.z);
     };
     body.addShape(hf);
@@ -270,6 +270,63 @@ export class Builder {
     const body = this.addBody(shape, x, y, z, rot, tag || { kind: 'ramp' });
     this.map.push({ t: 'rect', x, z, w, d: L, rot, c: mapColor, h: y + h });
     return { mesh: m, body };
+  }
+
+  // Route en arc de cercle (virage) : centre (cx, cz), rayon r de l'axe, angles a0 -> a1 (radians)
+  arcRoad(cx, cz, r, a0, a1, width, mat, y = 0.06) {
+    const n = Math.max(8, Math.ceil((Math.abs(a1 - a0) * r) / 5));
+    const pos = [];
+    const uv = [];
+    const idx = [];
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + ((a1 - a0) * i) / n;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      for (const k of [0, 1]) {
+        const rr = r + (k ? width / 2 : -width / 2);
+        pos.push(cx + rr * c, y, cz + rr * s);
+        uv.push(k, (r * Math.abs(a - a0)) / 14);
+      }
+      if (i < n) {
+        const q = i * 2;
+        idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.setIndex(idx);
+    const m = this.mesh(geo, mat, 0, 0, 0, 0, false);
+    m.material = mat.clone(); // (copie : on ne touche pas au matériau des autres routes)
+    m.material.side = THREE.DoubleSide;
+    m.castShadow = false;
+    // minicarte : petits rectangles le long de l'arc
+    const steps = Math.max(4, Math.ceil(n / 3));
+    for (let i = 0; i < steps; i++) {
+      const aa = a0 + ((a1 - a0) * (i + 0.5)) / steps;
+      const len = (Math.abs(a1 - a0) * r) / steps + 2;
+      const px = cx + r * Math.cos(aa);
+      const pz = cz + r * Math.sin(aa);
+      const tx = -Math.sin(aa);
+      const tz = Math.cos(aa);
+      this.map.push({ t: 'rect', x: px, z: pz, w: width, d: len, rot: Math.atan2(tx, tz), c: '#55585e', ground: true });
+    }
+    return m;
+  }
+
+  // Rangée de blocs (glissière, terre-plein) le long d'un arc
+  arcWall(cx, cz, r, a0, a1, h, thick, mat) {
+    const n = Math.max(6, Math.ceil((Math.abs(a1 - a0) * r) / 8));
+    for (let i = 0; i < n; i++) {
+      const aa = a0 + ((a1 - a0) * (i + 0.5)) / n;
+      const len = (Math.abs(a1 - a0) * r) / n + 0.3;
+      const px = cx + r * Math.cos(aa);
+      const pz = cz + r * Math.sin(aa);
+      const tx = -Math.sin(aa);
+      const tz = Math.cos(aa);
+      this.box({ x: px, z: pz, w: len, h, d: thick, rot: Math.atan2(-tz, tx), mat, uvScale: 2 });
+    }
   }
 
   // Bosse arrondie (calotte sphérique) de rayon au sol r et hauteur h

@@ -62,10 +62,10 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
 - **Parc central** au milieu de la ville : terrain d'herbe avec des bosses de toutes tailles et une colline.
 - **Aéroport** : piste avec tremplins (dont un méga tremplin), **champ de tremplins orientés dans tous les sens**, **grands tremplins rouges** vers les toits des hangars et du terminal, accès au **Grand bol**, saut par-dessus un **avion**, parc à conteneurs.
 - **Stunt Park** : méga tremplin de 30 m, saut par-dessus les bus, saut sur un bâtiment, table pyramide, champ de kickers, quarter pipes.
-- **Grand bol** (à l'ouest de l'aéroport, 200 m de large) : en tournant sur la paroi en accélérant, la voiture reste collée au mur et gagne de la vitesse jusqu'à **600 km/h** ; on lâche l'accélérateur pour être éjecté par-dessus le rebord.
+- **Grand bol** (à l'ouest de l'aéroport) : creusé dans le sol, 160 m de large et 20 m de profondeur. En tournant sur la paroi en accélérant, la voiture reste collée au mur et monte jusqu'à **600 km/h** ; pour sortir, braquer vers le rebord en gardant l'accélérateur.
 - **Champ de terre** : bosses en série, dunes, tremplins de terre.
 - **Collines** et **campagne** : grandes collines, **bosses de terre dans l'herbe** (seules ou en série), forêts de feuillus et de sapins.
-- **Autoroute géante** qui fait le tour de la carte : 2 × 2 voies, terre-plein central, glissières, tremplins rouges.
+- **Autoroute géante** qui fait le tour de la carte : 2 × 2 voies, terre-plein central, glissières, tremplins rouges, **virages arrondis** (rayon 400 m) pour garder sa vitesse.
 - **Montagnes** en relief à l'horizon (roche, herbe, neige), ciel physique, brume, herbe en 3D autour de la voiture, traces de pneus et fumée.
 - **30+ étoiles dorées** cachées (certaines sur les toits ou en plein vol).
 

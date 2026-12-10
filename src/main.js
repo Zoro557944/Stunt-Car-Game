@@ -784,7 +784,8 @@ class Game {
       }
     } else this.upsideTimer = 0;
     // passé sous le sol (choc violent, remise contre un mur…) : on remonte la voiture sur la surface
-    if (p.y < -1.2) {
+    const inBowl = this.bowl && Math.hypot(p.x - this.bowl.x, p.z - this.bowl.z) < this.bowl.R + 2;
+    if ((p.y < -1.2 && !inBowl) || p.y < -this.bowl.H - 4) {
       if (p.y < -20) this.teleport('city');
       else this.resetCar();
     }
@@ -976,8 +977,9 @@ class Game {
     this.bowlGrace = Math.max(0, (this.bowlGrace || 0) - dt);
     if (d < 12 || d > B.R) return; // seulement sur la paroi intérieure
     // hauteur et pente de la paroi à cet endroit (profil h = H (d/R)^4)
-    const surf = B.H * Math.pow(d / B.R, 4);
-    const slope = (4 * B.H * Math.pow(d, 3)) / Math.pow(B.R, 4);
+    // paroi du bol creusé : h = H (d/R)^P - H (rebord au niveau du sol, fond 20 m plus bas)
+    const surf = B.H * Math.pow(d / B.R, B.P) - B.H;
+    const slope = (B.P * B.H * Math.pow(d, B.P - 1)) / Math.pow(B.R, B.P);
     const above = b.position.y + MODEL_Y - surf; // bas des roues au-dessus de la paroi
     let on = 0;
     for (const wi of car.vehicle.wheelInfos) {

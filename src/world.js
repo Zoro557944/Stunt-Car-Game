@@ -15,8 +15,10 @@ export const ZONES = [
   { id: 'stunt', name: 'Stunt Park', x0: 570, x1: 930, z0: -180, z1: 180 },
   { id: 'dirt', name: 'Champ de terre', x0: -930, x1: -570, z0: -180, z1: 180 },
   { id: 'hills', name: 'Collines', x0: -350, x1: 350, z0: 640, z1: 1000 },
-  { id: 'bowl', name: 'Grand bol', x0: -906, x1: -694, z0: -1006, z1: -794 },
+  { id: 'bowl', name: 'Grand bol', x0: -884, x1: -716, z0: -984, z1: -816 },
 ];
+
+const DUG = { x: -800, z: -900, R: 80, H: 20, P: 5 }; // grand bol creusé dans le sol
 
 export function zoneAt(x, z) {
   for (const zn of ZONES) if (x >= zn.x0 && x <= zn.x1 && z >= zn.z0 && z <= zn.z1) return zn;
@@ -99,15 +101,38 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     B.wedge({ x, z, y: opts.y || 0, w: opts.w || 8, L: opts.L || 8, h: opts.h || 1.6, rot: DIRS[dir], mat: opts.mat || M.ramp });
 
   // ---------------- Sol ----------------
-  const groundBody = new CANNON.Body({ mass: 0, material: groundMat });
-  groundBody.addShape(new CANNON.Plane());
-  groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
-  groundBody.userData = { kind: 'ground' };
-  world.addBody(groundBody);
+  // Sol en 4 grands blocs (au lieu d'un plan infini) qui laissent un trou pour le grand bol creusé
   {
-    const geo = new THREE.PlaneGeometry(4200, 4200).rotateX(-Math.PI / 2);
+    const E = 2100;
+    const hx0 = DUG.x - DUG.R - 1;
+    const hx1 = DUG.x + DUG.R + 1;
+    const hz0 = DUG.z - DUG.R - 1;
+    const hz1 = DUG.z + DUG.R + 1;
+    const slab = (x0, x1, z0, z1) => {
+      const gb = new CANNON.Body({ mass: 0, material: groundMat });
+      gb.addShape(new CANNON.Box(new CANNON.Vec3((x1 - x0) / 2, 5, (z1 - z0) / 2)));
+      gb.position.set((x0 + x1) / 2, -5, (z0 + z1) / 2);
+      gb.userData = { kind: 'ground' };
+      world.addBody(gb);
+    };
+    slab(-E, hx0, -E, E);
+    slab(hx1, E, -E, E);
+    slab(hx0, hx1, -E, hz0);
+    slab(hx0, hx1, hz1, E);
+    // herbe : grand carré percé d'un trou rond à l'emplacement du bol
+    const shape = new THREE.Shape();
+    shape.moveTo(-E, -E);
+    shape.lineTo(E, -E);
+    shape.lineTo(E, E);
+    shape.lineTo(-E, E);
+    shape.lineTo(-E, -E);
+    const hole = new THREE.Path();
+    hole.absarc(DUG.x, -DUG.z, DUG.R, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+    const geo = new THREE.ShapeGeometry(shape, 96).rotateX(-Math.PI / 2);
+    const p = geo.attributes.position;
     const uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 4200 / 8, uv.getY(i) * 4200 / 8);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 8, p.getZ(i) / 8);
     const g = new THREE.Mesh(geo, M.grass);
     g.receiveShadow = true;
     scene.add(g);
@@ -163,23 +188,26 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
       if (to > a) cut.push([a, to]);
       return cut;
     };
+    // virages arrondis (grand rayon) pour garder sa vitesse
+    const RC = 400;
+    const C = RING - RC; // centre des arcs
     for (const side of [-1, 1]) {
       for (const horiz of [true, false]) {
         const c = side * RING; // z (horizontal) ou x (vertical) de l'axe
         for (const o of [-HO, HO]) {
-          if (horiz) B.road(-RING - ext, c + o, RING + ext, c + o, HWID, M.road, 0.06);
-          else B.road(c + o, -RING - ext, c + o, RING + ext, HWID, M.road, 0.065);
+          if (horiz) B.road(-C, c + o, C, c + o, HWID, M.road, 0.06);
+          else B.road(c + o, -C, c + o, C, HWID, M.road, 0.065);
         }
-        // terre-plein central (béton) avec ouvertures aux échangeurs (0) et aux virages
-        for (const [a, b] of runs(-RING + 30, RING - 30, [[0, 22]])) {
+        // terre-plein central (béton) avec ouverture à l'échangeur (0)
+        for (const [a, b] of runs(-C, C, [[0, 22]])) {
           const mid = (a + b) / 2;
           const len = b - a;
           if (horiz) B.box({ x: mid, z: c, w: len, h: 0.9, d: 1.4, mat: M.concreteSolid, uvScale: 6 });
           else B.box({ x: c, z: mid, w: 1.4, h: 0.9, d: len, mat: M.concreteSolid, uvScale: 6 });
         }
-        // glissières : côté extérieur continu, côté intérieur ouvert aux échangeurs
+        // glissières : côté extérieur continu, côté intérieur ouvert à l'échangeur
         for (const [edge, gaps] of [[side * (ext + 1.2), []], [-side * (ext + 1.2), [[0, 16]]]]) {
-          for (const [a, b] of runs(-RING + 40, RING - 40, gaps)) {
+          for (const [a, b] of runs(-C, C, gaps)) {
             const mid = (a + b) / 2;
             const len = b - a;
             if (horiz) B.box({ x: mid, z: c + edge, w: len, h: 0.85, d: 0.35, mat: metal, uvScale: 2 });
@@ -192,6 +220,22 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
           if (horiz) kicker(t, c + side * HO, dir, { w: 10, L: 12, h: 2.4, mat: M.rampRed });
           else kicker(c + side * HO, t, dir, { w: 10, L: 12, h: 2.4, mat: M.rampRed });
         }
+      }
+    }
+    // les 4 virages : quarts de cercle de rayon 400 m (axe), chaussées, terre-plein et glissières
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const cx = sx * C;
+        const cz = sz * C;
+        const a0 = Math.atan2(0, sx); // vers l'extérieur en x
+        const a1 = Math.atan2(sz, 0); // vers l'extérieur en z
+        let A0 = a0;
+        let A1 = a1;
+        if (Math.abs(A1 - A0) > Math.PI) A1 += A1 < A0 ? Math.PI * 2 : -Math.PI * 2;
+        for (const o of [-HO, HO]) B.arcRoad(cx, cz, RC + o, A0, A1, HWID, M.road, 0.062);
+        B.arcWall(cx, cz, RC, A0, A1, 0.9, 1.4, M.concreteSolid);
+        B.arcWall(cx, cz, RC + ext + 1.2, A0, A1, 0.85, 0.35, metal);
+        B.arcWall(cx, cz, RC - ext - 1.2, A0, A1, 0.85, 0.35, metal);
       }
     }
   }
@@ -448,22 +492,21 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   const BOWL = { x: -380, z: -960, R: 28, H: 11, L: 40 };
   // --- GRAND BOL (à l'ouest de l'aéroport) : 200 m de large ; en tournant sur la paroi on accélère
   //     jusqu'à 600 km/h (voir Game.bowlAssist), puis on peut ressortir par-dessus le rebord ---
-  const BIG = { x: -800, z: -900, R: 55, H: 16, L: 45 };
-  B.ground({ x: BIG.x, z: BIG.z, w: 2 * (BIG.R + BIG.L) + 12, d: 2 * (BIG.R + BIG.L) + 12, mat: M.concrete, y: 0.02, mapColor: '#a9abaa' });
   B.radial({
-    x: BIG.x,
-    z: BIG.z,
-    R: BIG.R + BIG.L,
-    top: BIG.H,
-    // intérieur : fond plat puis paroi qui se redresse jusqu'au rebord ; extérieur : pente douce pour y monter
-    prof: (d) => (d <= BIG.R ? BIG.H * Math.pow(d / BIG.R, 4) : BIG.H * 0.5 * (1 + Math.cos((Math.PI * (d - BIG.R)) / BIG.L))),
+    x: DUG.x,
+    z: DUG.z,
+    R: DUG.R + 1,
+    top: 0.2,
+    bottom: DUG.H,
+    // creusé : rebord au niveau du sol, paroi raide qui s'adoucit vers le fond plat (20 m plus bas)
+    prof: (d) => (d <= DUG.R ? DUG.H * Math.pow(d / DUG.R, DUG.P) - DUG.H : 0),
     mat: M.rampBlue,
     es: 0.8,
-    seg: 220,
+    seg: 240,
     tag: { kind: 'bowl' },
     mapColor: '#7fb8ff',
   });
-  extraStars.push([BIG.x, 3, BIG.z], [BIG.x + BIG.R + 2, BIG.H + 6, BIG.z]);
+  extraStars.push([DUG.x, -DUG.H + 3, DUG.z], [DUG.x + DUG.R + 4, 9, DUG.z]);
 
   // (tirages au sort de l'ancien champ de tremplins conservés : le reste de la carte ne bouge pas)
   for (let row = 0; row < 2; row++) {
@@ -579,20 +622,25 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   // ---------------- CAMPAGNE : bosses + arbres ----------------
   const inZone = (x, z, m = 10) =>
     ZONES.some((zn) => x > zn.x0 - m && x < zn.x1 + m && z > zn.z0 - m && z < zn.z1 + m);
-  const nearRoad = (x, z) =>
-    Math.abs(z) < 16 || Math.abs(x) < 16 || Math.abs(Math.abs(x) - 1050) < 26 || Math.abs(Math.abs(z) - 1050) < 26;
+  const nearRing = (x, z, m) => {
+    const ax = Math.abs(x);
+    const az = Math.abs(z);
+    if (ax > 650 && az > 650) return Math.abs(Math.hypot(ax - 650, az - 650) - 400) < m; // virage arrondi
+    return Math.abs(ax - 1050) < m || Math.abs(az - 1050) < m;
+  };
+  const nearRoad = (x, z) => Math.abs(z) < 16 || Math.abs(x) < 16 || nearRing(x, z, 26);
   for (let k = 0; k < 140; k++) {
     const x = R(-1120, 1120);
     const z = R(-1120, 1120);
     const r = R(6, 22);
     if (inZone(x, z, r + 5) || nearRoad(x, z)) continue;
-    if (Math.abs(Math.abs(x) - 1050) < r + 24 || Math.abs(Math.abs(z) - 1050) < r + 24 || Math.abs(x) < r + 12 || Math.abs(z) < r + 12) continue;
+    if (nearRing(x, z, r + 24) || Math.abs(x) < r + 12 || Math.abs(z) < r + 12) continue;
     B.hill({ x, z, r, h: R(0.8, Math.min(5, r * 0.22)), mat: M.hill });
   }
   // Arbres (instancés)
   const treePos = [];
   const treeOk = (x, z) =>
-    !(inZone(x, z, 6) || nearRoad(x, z) || Math.abs(Math.abs(x) - 1050) < 26 || Math.abs(Math.abs(z) - 1050) < 26 || Math.abs(x) > 1140 || Math.abs(z) > 1140);
+    !(inZone(x, z, 6) || nearRoad(x, z) || Math.abs(x) > 1140 || Math.abs(z) > 1140);
   for (let k = 0; k < 1200 && treePos.length < 450; k++) {
     const x = R(-1130, 1130);
     const z = R(-1130, 1130);
@@ -634,7 +682,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     const z = R(-1110, 1110);
     const r = R(4, 11);
     if (inZone(x, z, r + 8) || !treeOk(x, z)) continue;
-    if (Math.abs(Math.abs(x) - 1050) < r + 26 || Math.abs(Math.abs(z) - 1050) < r + 26 || Math.abs(x) < r + 14 || Math.abs(z) < r + 14) continue;
+    if (nearRing(x, z, r + 26) || Math.abs(x) < r + 14 || Math.abs(z) < r + 14) continue;
     if (treePos.some(([tx, tz]) => (tx - x) ** 2 + (tz - z) ** 2 < (r + 4) ** 2)) continue;
     // parfois une série de bosses (rythmique)
     if (rnd() < 0.3) {
@@ -685,9 +733,9 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   const isGrass = (x, z) => {
     if (Math.abs(x) < 61 && Math.abs(z) < 61) return true; // parc
     if (Math.abs(x) > 1140 || Math.abs(z) > 1140) return false;
-    if (nearRoad(x, z) || Math.abs(Math.abs(x) - 1050) < 22 || Math.abs(Math.abs(z) - 1050) < 22) return false;
+    if (nearRoad(x, z)) return false;
     return !ZONES.some((zn) => zn.id !== 'hills' && zn.id !== 'park' && x > zn.x0 - 2 && x < zn.x1 + 2 && z > zn.z0 - 2 && z < zn.z1 + 2);
   };
   stars.push(...extraStars);
-  return { builder: B, stars, map: B.map, trees: B.trees, isGrass, bowl: { x: -800, z: -900, R: 55, H: 16 } };
+  return { builder: B, stars, map: B.map, trees: B.trees, isGrass, bowl: DUG };
 }
