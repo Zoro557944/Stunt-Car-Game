@@ -16,6 +16,7 @@ import { UI } from './ui.js';
 import { createSky, GrassField, skyEnvironment } from './scenery.js';
 import { Effects } from './effects.js';
 import { batchStatic, cullTrees, mergeStaticBodies } from './perf.js';
+import { BUILD_ID } from './version.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -147,6 +148,7 @@ class Game {
 
     window.addEventListener('beforeunload', () => writeSave(this.save));
     window.addEventListener('pagehide', () => writeSave(this.save)); // iPhone : fermeture de l'onglet / de l'app
+    this.watchVersion();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         writeSave(this.save);
@@ -190,6 +192,44 @@ class Game {
     this.paused = false;
     this.ui.renderQuestHud();
     this.ui.showCamera(CAMERAS[this.camMode]);
+  }
+
+  // Nouvelle version publiée ? On compare la version de ce jeu à version.json sur le site. Si elle a
+  // changé : sauvegarde, pause, et message qui bloque l'ancienne version avec un bouton « Relancer ».
+  watchVersion() {
+    if (location.protocol === 'file:') return; // jeu ouvert depuis l'ordinateur : rien à vérifier
+    const check = async () => {
+      if (this.outdated) return;
+      try {
+        const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) return;
+        const v = await r.json();
+        if (v && v.build && v.build !== BUILD_ID) this.showOutdated();
+      } catch (e) {
+        /* hors ligne : on réessaiera */
+      }
+    };
+    check();
+    setInterval(check, 60000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) check();
+    });
+    document.getElementById('update-reload').addEventListener('click', () => {
+      writeSave(this.save);
+      location.reload();
+    });
+  }
+
+  showOutdated() {
+    this.outdated = true;
+    writeSave(this.save);
+    this.paused = true;
+    try {
+      this.audio.mute(true);
+    } catch (e) {
+      /* son indisponible */
+    }
+    document.getElementById('update').classList.add('show');
   }
 
   // ---------------- Ciel & lumières ----------------
@@ -553,7 +593,7 @@ class Game {
   }
 
   onMenu(open) {
-    this.paused = open;
+    this.paused = open || !!this.outdated; // ancienne version : reste en pause
     if (open) this.audio.mute(true);
     else this.audio.mute(false);
   }

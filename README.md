@@ -20,6 +20,12 @@ La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans
 | Haute | ombres fines, effet de lumière (bloom) |
 | Ultra | image jusqu'à 2x plus nette, ombres encore plus fines, herbe dense et lointaine (choisie sur ordinateur) |
 
+## 🔄 Mises à jour
+
+À chaque `npm run build`, le jeu reçoit un nouveau numéro de version (`version.json`). Les joueurs qui ont
+encore l'ancienne version ouverte voient un message « Nouvelle version disponible » (le jeu se met en pause,
+leur partie est sauvegardée) avec un bouton pour relancer la page.
+
 ## 🌐 Mettre le jeu en ligne sur Netlify
 
 **Méthode 1 — glisser-déposer (la plus simple, sans compte GitHub relié)**
@@ -129,7 +135,7 @@ Code source dans `src/` (Three.js pour la 3D, cannon-es pour la physique).
 
 ```bash
 npm install
-npm run build   # régénère dist/game.js et dist/cars/*.js
+npm run build   # régénère dist/game.js, dist/cars/*.js et le numéro de version (version.json)
 npm run watch   # reconstruit automatiquement à chaque modification
 ```
 
