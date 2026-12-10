@@ -240,6 +240,38 @@ export class Builder {
     return m;
   }
 
+  // Tremplin « tonneau » : on roule dessus dans la direction rot, seul un côté monte (side = 'left' ou 'right')
+  // -> les roues de ce côté décollent avant les autres et la voiture part en tonneau.
+  rollRamp({ x, z, y = 0, w, L, h, rot = 0, side = 'left', mat, tag, mapColor = '#ff5a5a' }) {
+    const hw = w / 2;
+    const hl = L / 2;
+    const sx = side === 'left' ? 1 : -1;
+    const V = [
+      [-hw * sx, 0, hl],
+      [hw * sx, 0, hl],
+      [hw * sx, 0, -hl],
+      [-hw * sx, 0, -hl],
+      [-hw * sx, h, -hl],
+    ];
+    let F = [
+      [0, 3, 2, 1], // dessous
+      [3, 4, 2], // arrière
+      [0, 4, 3], // côté haut
+      [0, 1, 4], // surface (avant)
+      [1, 2, 4], // surface (côté bas)
+    ];
+    if (sx < 0) F = F.map((f) => f.slice().reverse()); // miroir : on garde les faces tournées vers l'extérieur
+    const tri = [];
+    for (const f of F) for (let i = 1; i < f.length - 1; i++) tri.push(V[f[0]], V[f[i]], V[f[i + 1]]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tri.flat()), 3));
+    const m = this.mesh(planarUV(geo, 4), mat, x, y, z, rot, true);
+    const shape = new CANNON.ConvexPolyhedron({ vertices: V.map((v) => new CANNON.Vec3(v[0], v[1], v[2])), faces: F });
+    const body = this.addBody(shape, x, y, z, rot, tag || { kind: 'ramp' });
+    this.map.push({ t: 'rect', x, z, w, d: L, rot, c: mapColor, h: y + h });
+    return { mesh: m, body };
+  }
+
   // Bosse arrondie (calotte sphérique) de rayon au sol r et hauteur h
   bump({ x, z, r, h, mat, y = 0, mapColor = null }) {
     const R = (r * r + h * h) / (2 * h);

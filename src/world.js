@@ -273,7 +273,9 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
       const lane = (k + si) % 2 ? 3.5 : -3.5;
       const big = rnd() < 0.3;
       const opts = { w: 6, L: big ? 12 : 9, h: big ? 2.6 : 1.8, mat: big ? M.rampRed : M.ramp };
-      if (rnd() < 0.5) kicker(mid, p + lane, (k + si) % 2 ? 'E' : 'W', opts);
+      const alongX = rnd() < 0.5;
+      if ((si * 7 + k * 3) % 3 === 0) continue; // environ 1 sur 3 retiré
+      if (alongX) kicker(mid, p + lane, (k + si) % 2 ? 'E' : 'W', opts);
       else kicker(p + lane, mid, (k + si) % 2 ? 'N' : 'S', opts);
     }
   }
@@ -458,20 +460,29 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   });
   extraStars.push([BOWL.x, 3, BOWL.z], [BOWL.x + BOWL.R + 2, BOWL.H + 6, BOWL.z]);
 
-  // --- Aéroport : champ de tremplins dans tous les sens (au sud de la piste) ---
+  // (tirages au sort de l'ancien champ de tremplins conservés : le reste de la carte ne bouge pas)
   for (let row = 0; row < 2; row++) {
     for (let k = 0; k < 21; k++) {
       const x = -630 + k * 26 + (row ? 13 : 0);
       const z = row ? -900 : -876;
       if (Math.hypot(x - BOWL.x, z - BOWL.z) < BOWL.R + BOWL.L + 12) continue;
-      const big = rnd() < 0.35;
-      B.wedge({ x, z, w: big ? 9 : 7, L: big ? 13 : 9, h: big ? 3 : 1.8, rot: Math.floor(rnd() * 8) * (Math.PI / 4), mat: rnd() < 0.5 ? M.rampRed : M.ramp });
+      rnd();
+      rnd();
+      rnd();
     }
   }
-  // tremplins en diagonale sur les côtés de la piste
-  for (const [x, z, a] of [[-560, -795, 0.6], [-200, -845, -0.5], [180, -795, 2.6], [470, -845, -2.4], [-40, -795, 3.7], [300, -845, 0.9]]) {
-    B.wedge({ x, z, w: 10, L: 14, h: 2.6, rot: a, mat: M.rampRed });
-  }
+  // --- Aéroport, partie sud (sous la piste) : une dizaine de tremplins espacés, tailles variées ---
+  B.wedge({ x: -600, z: -880, w: 12, L: 18, h: 3.5, rot: DIRS.E, mat: M.rampRed }); // grand, vers l'est
+  B.wedge({ x: -520, z: -880, w: 8, L: 10, h: 1.8, rot: DIRS.W, mat: M.ramp }); // petit, vers l'ouest
+  B.rollRamp({ x: -250, z: -880, w: 8, L: 14, h: 2.6, rot: DIRS.E, side: 'left', mat: M.rampRed }); // tonneau (gauche)
+  B.wedge({ x: -170, z: -882, w: 10, L: 16, h: 3, rot: DIRS.N, mat: M.ramp }); // vers la piste
+  B.wedge({ x: -75, z: -880, w: 10, L: 14, h: 2.8, rot: DIRS.E, mat: M.rampRed }); // saut au-dessus du trou…
+  landingRamp({ x: -5, z: -880, w: 10, L: 14, h: 2.8, dir: 'W', mat: M.rampRed }); // …et réception
+  B.wedge({ x: 90, z: -880, w: 7, L: 8, h: 1.4, rot: DIRS.W, mat: M.ramp }); // petit
+  B.rollRamp({ x: 165, z: -880, w: 8, L: 14, h: 2.6, rot: DIRS.W, side: 'right', mat: M.rampRed }); // tonneau (droite)
+  // --- Aéroport, partie nord (devant le terminal) : deux tremplins tonneau, un dans chaque sens ---
+  B.rollRamp({ x: -120, z: -688, w: 8, L: 14, h: 2.6, rot: DIRS.E, side: 'right', mat: M.rampRed });
+  B.rollRamp({ x: 150, z: -688, w: 8, L: 14, h: 2.6, rot: DIRS.W, side: 'left', mat: M.rampRed });
 
   // --- Aéroport : grands tremplins rouges qui envoient vers les toits ---
   hangars.forEach(([x, h]) => B.wedge({ x, z: -640, w: 14, L: 24, h: Math.max(6, h - 3), rot: DIRS.N, mat: M.rampRed }));
