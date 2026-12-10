@@ -60,12 +60,12 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
 
 - **Ville** : rues dans tous les sens avec des **tremplins dans les rues** et **dans les passages entre les immeubles**, petits immeubles accessibles par rampe, **parcours sur les toits** (sauter de toit en toit), **parking à étages**.
 - **Parc central** au milieu de la ville : terrain d'herbe avec des bosses de toutes tailles et une colline.
-- **Aéroport** : piste avec tremplins (dont un méga tremplin), **champ de tremplins orientés dans tous les sens**, **grands tremplins rouges** vers les toits des hangars et du terminal, accès au **Grand bol**, saut par-dessus un **avion**, parc à conteneurs.
+- **Aéroport** : piste avec tremplins (dont un méga tremplin), une dizaine de **tremplins espacés de tailles variées**, **4 tremplins tonneau**, **grands tremplins rouges** vers les toits des hangars et du terminal, accès au **Grand bol**, saut par-dessus un **avion**, parc à conteneurs.
 - **Stunt Park** : méga tremplin de 30 m, saut par-dessus les bus, saut sur un bâtiment, table pyramide, champ de kickers, quarter pipes.
 - **Grand bol** (à l'ouest de l'aéroport) : creusé dans le sol, 100 m de large et 14 m de profondeur. Accélérateur enfoncé sur la paroi : la voiture reste collée, garde sa hauteur et monte jusqu'à **600 km/h** (≈ 25 s) ; ←/→ pour monter ou descendre sur la paroi, braquer jusqu'au rebord pour s'envoler.
 - **Champ de terre** : bosses en série, dunes, tremplins de terre.
 - **Collines** et **campagne** : grandes collines, **bosses de terre dans l'herbe** (seules ou en série), forêts de feuillus et de sapins.
-- **Autoroute géante** qui fait le tour de la carte : 2 × 2 voies, terre-plein central, glissières, tremplins rouges, **virages arrondis** (rayon 400 m) pour garder sa vitesse.
+- **Autoroute géante** qui fait le tour de la carte : 2 × 2 voies, terre-plein central, glissières, sans tremplin, **virages arrondis** (rayon 400 m) pour garder sa vitesse.
 - **Montagnes** en relief à l'horizon (roche, herbe, neige), ciel physique, brume, herbe en 3D autour de la voiture, traces de pneus et fumée.
 - **30+ étoiles dorées** cachées (certaines sur les toits ou en plein vol).
 

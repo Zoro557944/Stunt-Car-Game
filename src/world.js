@@ -214,12 +214,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
             else B.box({ x: c + edge, z: mid, w: 0.35, h: 0.85, d: len, mat: metal, uvScale: 2 });
           }
         }
-        // tremplins sur la chaussée extérieure
-        for (const t of [-500, 500]) {
-          const dir = horiz ? (t > 0 ? 'W' : 'E') : t > 0 ? 'N' : 'S';
-          if (horiz) kicker(t, c + side * HO, dir, { w: 10, L: 12, h: 2.4, mat: M.rampRed });
-          else kicker(c + side * HO, t, dir, { w: 10, L: 12, h: 2.4, mat: M.rampRed });
-        }
+        // (pas de tremplin sur l'autoroute)
       }
     }
     // les 4 virages : quarts de cercle de rayon 400 m (axe), chaussées, terre-plein et glissières
