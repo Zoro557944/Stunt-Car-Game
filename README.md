@@ -11,6 +11,15 @@ Jeu de voiture 3D en open world, dans le navigateur, axé sur les **cascades et 
 Pas d'installation, pas de serveur : tout est dans `index.html` + `dist/` (le jeu et un fichier par voiture).
 La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans le navigateur.
 
+## ⚙️ Qualité graphique (Options)
+
+| Niveau | Contenu |
+|---|---|
+| Basse | la plus fluide : pas d'ombres ni d'herbe 3D, vue moins lointaine |
+| Moyenne | ombres, herbe 3D, tout le décor (choisie automatiquement sur téléphone) |
+| Haute | ombres fines, effet de lumière (bloom) |
+| Ultra | image jusqu'à 2x plus nette, ombres encore plus fines, herbe dense et lointaine (choisie sur ordinateur) |
+
 ## 🌐 Mettre le jeu en ligne sur Netlify
 
 **Méthode 1 — glisser-déposer (la plus simple, sans compte GitHub relié)**

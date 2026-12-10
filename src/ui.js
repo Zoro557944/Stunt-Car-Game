@@ -538,9 +538,10 @@ export class UI {
       <div class="opts">
         <label>Volume <input type="range" min="0" max="1" step="0.05" value="${st.volume}" id="opt-vol"></label>
         <label>Qualité graphique
-          <select id="opt-q"><option value="high" ${st.quality === 'high' ? 'selected' : ''}>Haute (maximum)</option>
+          <select id="opt-q"><option value="ultra" ${st.quality === 'ultra' ? 'selected' : ''}>Ultra (maximum)</option>
+          <option value="high" ${st.quality === 'high' ? 'selected' : ''}>Haute</option>
           <option value="medium" ${st.quality === 'medium' ? 'selected' : ''}>Moyenne</option>
-          <option value="low" ${st.quality === 'low' ? 'selected' : ''}>Basse (plus fluide)</option></select></label>
+          <option value="low" ${st.quality === 'low' ? 'selected' : ''}>Basse (la plus fluide)</option></select></label>
         <button class="btn danger" id="opt-reset">Effacer la sauvegarde</button>
       </div>
       <h3>Sauvegarde</h3>
