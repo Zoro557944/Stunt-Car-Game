@@ -22,6 +22,9 @@ La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans
 
 ## 🔄 Mises à jour
 
+**Sauvegarde protégée** : chaque copie est signée (modifiée à la main = refusée) et la partie n'est pas accessible
+depuis la console du navigateur sur le site.
+
 **Codes de sauvegarde** (Options) : le même code marche autant de fois qu'on veut ; il est signé (un code
 modifié à la main est refusé).
 
@@ -85,7 +88,8 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
 
 ## 🏁 Course (ville)
 
-- Départ : la **zone jaune** marquée « COURSE » dans la rue est de la ville (ou **Course 🏁** dans la carte).
+- Départ : le **rond jaune** avec la pancarte « COURSE », sur le trottoir de la rue est (ou **Course 🏁** dans la carte, qui place juste devant).
+- Pendant la course : flèches jaunes au sol, panneaux « tout droit » aux carrefours et murs invisibles de chaque côté.
 - On choisit la difficulté, puis compte à rebours **5 → 0** avec 5 feux rouges qui passent au vert : GO !
 - **2 tours** du boulevard qui fait le tour de la ville, contre 3 pilotes (voitures « fantômes », sans collision).
 - Les adversaires ne dépassent **jamais la vitesse max de la voiture du joueur**.

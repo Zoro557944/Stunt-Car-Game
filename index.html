@@ -345,7 +345,7 @@
   ['t-cam', 'KeyC', 't-reset', 'KeyR'].forEach(function (v, i, a) {
     if (i % 2) return;
     var el = document.getElementById(v);
-    var fire = function (e) { e.preventDefault(); e.stopPropagation(); el.blur(); window.game && window.game.input.pressed.add(a[i + 1]); };
+    var fire = function (e) { e.preventDefault(); e.stopPropagation(); el.blur(); window.stuntKey && window.stuntKey(a[i + 1]); };
     el.addEventListener('touchstart', fire, { passive: false });
     el.addEventListener('click', fire);
   });

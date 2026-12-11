@@ -57,6 +57,7 @@ export function normalizeSave(data) {
   s.savedAt = Number(data.savedAt) || 0;
   delete s.usedCodes; // ancien système de codes à usage unique
   delete s.cid;
+  delete s._sig;
   return s;
 }
 
@@ -116,9 +117,38 @@ function writeIDB(json) {
 }
 
 // Démarrage : la copie valide la plus récente parmi les trois
+// Chaque copie de la sauvegarde est signée : modifiée à la main (argent, voitures…), elle est refusée.
+const SEALED = 'stuntcar_sealed'; // présent une fois que l'appareil écrit des copies signées
+function sealedDevice() {
+  try {
+    return !!localStorage.getItem(SEALED);
+  } catch (e) {
+    return false;
+  }
+}
+function verify(d) {
+  if (typeof d._sig !== 'string') return !sealedDevice(); // anciennes copies (avant la signature) : une seule fois
+  const c = { ...d };
+  delete c._sig;
+  return sign(JSON.stringify(c)) === d._sig;
+}
+function seal(save) {
+  const c = { ...save };
+  delete c._sig;
+  const json = JSON.stringify(c);
+  return json.slice(0, -1) + (json.length > 2 ? ',' : '') + '"_sig":' + JSON.stringify(sign(json)) + '}';
+}
+
 export async function loadSave() {
   const all = [readLS(KEY), readLS(BACKUP), await readIDB()].filter(Boolean);
-  const copies = all.filter((d) => d.reset === RESET_ID);
+  const copies = all.filter((d) => d.reset === RESET_ID && verify(d));
+  if (!copies.length && all.some((d) => d.reset === RESET_ID)) {
+    // partie modifiée à la main : refusée, nouvelle partie (réglages gardés)
+    const fresh = defaultSave();
+    const old = all.find((d) => d.settings && typeof d.settings === 'object');
+    if (old) fresh.settings = { ...fresh.settings, ...old.settings };
+    return fresh;
+  }
   if (!copies.length) {
     // aucune partie, ou seulement des parties d'avant la remise à zéro : nouvelle partie (réglages gardés)
     const fresh = defaultSave();
@@ -134,6 +164,7 @@ export async function loadSave() {
   }
   copies.sort((a, b) => (Number(b.savedAt) || 0) - (Number(a.savedAt) || 0));
   const s = normalizeSave(copies[0]);
+  delete s._sig;
   // stockage « persistant » : le navigateur évite d'effacer la partie pour faire de la place
   try {
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -151,12 +182,13 @@ export function writeSave(save) {
   save.ownedAll = [...new Set([...(save.ownedAll || []), ...save.owned])];
   let json;
   try {
-    json = JSON.stringify(save);
+    json = seal(save);
   } catch (e) {
     return;
   }
   try {
     localStorage.setItem(KEY, json);
+    localStorage.setItem(SEALED, '1');
     // copie de secours décalée (au plus toutes les 30 s)
     if (save.savedAt - lastBackup > 30000) {
       localStorage.setItem(BACKUP, json);

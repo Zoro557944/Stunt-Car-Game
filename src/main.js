@@ -1303,7 +1303,13 @@ class Game {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  window.game = new Game();
+  const game = new Game();
+  // La partie n'est PAS accessible depuis le navigateur (console, « javascript: » dans la barre d'adresse…) :
+  // seulement en test sur l'ordinateur (fichier local ou serveur local).
+  if (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.game = game;
+  // boutons tactiles caméra / retourner la voiture : seules ces deux touches peuvent être envoyées
+  const allowed = new Set(['KeyC', 'KeyR']);
+  Object.defineProperty(window, 'stuntKey', { value: (code) => allowed.has(code) && game.input && game.input.pressed.add(code), writable: false, configurable: false });
 });
 
 export { CARS };

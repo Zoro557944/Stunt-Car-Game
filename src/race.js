@@ -1,10 +1,11 @@
 // Course dans la ville : 2 tours du boulevard qui fait le tour de la ville, contre 3 pilotes.
-// Départ : entrer dans la zone jaune (rue est, x = 270, ou « Course 🏁 » dans la carte), choisir la
+// Départ : rouler sur le rond jaune (trottoir de la rue est, ou « Course 🏁 » dans la carte), choisir la
 // difficulté, puis compte à rebours 5 -> 0 avec 5 feux rouges qui passent au vert au départ.
 // Gains selon la place : 1er 5 000 $, 2e 3 000 $, 3e 2 000 $ (facile -15 %, normal, difficile +15 %).
 // Les adversaires ne dépassent jamais la vitesse max de la voiture du joueur. Ce sont des voitures
 // « fantômes » : elles ne bloquent pas et ne poussent pas le joueur.
 import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
 import { carById } from './cars.js';
 import { buildCarVisual } from './carmodel.js';
 import { loadRealModel } from './realcar.js';
@@ -28,7 +29,13 @@ const CORNERS = [
 const RC = 26; // rayon des virages (m)
 const STEP = 2; // un point tous les 2 m
 const PLAYER_SLOT = { s: -14, lane: 3.2 };
-export const RACE_SPAWN = { id: 'race', name: 'Course 🏁', x: START.x + PLAYER_SLOT.lane, z: START.z - PLAYER_SLOT.s, yaw: 0 };
+// rond jaune sur le trottoir (à côté de la rue : on ne le traverse pas en roulant dans la rue)
+export const RACE_RING = { x: 281.5, z: 236, r: 2.8 };
+// téléportation « Course » : juste devant le rond, tourné vers lui
+export const RACE_SPAWN = { id: 'race', name: 'Course 🏁', x: 281.5, z: 250, yaw: 0 };
+const WALL_OFF = 7.6; // murs invisibles de chaque côté de la route pendant la course
+const ROADS_IN = [-170, -70, 70, 170]; // rues de la ville qui partent du boulevard (côté intérieur)
+const ROADS_OUT = [0]; // routes qui partent vers l'extérieur
 const BOTS = [
   { name: 'Léo', car: 'r8', color: null, s: -4, lane: -3.2, k: 0.95 },
   { name: 'Sacha', car: 'huracan', color: '#1d6bff', s: -4, lane: 3.2, k: 0.975 },
@@ -191,30 +198,40 @@ export class Race {
     // case de départ du joueur (jaune, lumineuse)
     const sp = this.slot(PLAYER_SLOT.s, PLAYER_SLOT.lane);
     this.pad = sp;
-    // zone jaune : on entre dedans pour lancer une course (6 x 10 m, juste derrière la case de départ)
-    this.zone = { x: sp.x, z: sp.z + 8, hw: 3.2, hd: 5 };
-    const padMat = new THREE.MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.45, depthWrite: false });
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(this.zone.hw * 2, this.zone.hd * 2), padMat);
+    // rond jaune sur le trottoir + petite pancarte « COURSE »
+    const R = RACE_RING;
+    const padMat = new THREE.MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.5, depthWrite: false });
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(R.r, 40), padMat);
     pad.rotation.x = -Math.PI / 2;
-    pad.position.set(this.zone.x, 0.12, this.zone.z);
+    pad.position.set(R.x, 0.14, R.z);
     g.add(pad);
     this.padMesh = pad;
+    const rim = new THREE.Mesh(new THREE.RingGeometry(R.r - 0.25, R.r, 48), new THREE.MeshBasicMaterial({ color: '#ffe866' }));
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.set(R.x, 0.15, R.z);
+    g.add(rim);
     const lbl = document.createElement('canvas');
     lbl.width = 256;
     lbl.height = 128;
     const lc = lbl.getContext('2d');
     lc.fillStyle = '#ffd400';
-    lc.font = '900 54px sans-serif';
+    lc.fillRect(0, 0, 256, 128);
+    lc.fillStyle = '#111';
+    lc.fillRect(8, 8, 240, 112);
+    lc.fillStyle = '#ffd400';
     lc.textAlign = 'center';
-    lc.fillText('🏁', 128, 52);
-    lc.font = 'italic 900 40px sans-serif';
-    lc.fillText('COURSE', 128, 108);
+    lc.font = '900 44px sans-serif';
+    lc.fillText('🏁', 128, 54);
+    lc.font = 'italic 900 38px sans-serif';
+    lc.fillText('COURSE', 128, 104);
     const lt = new THREE.CanvasTexture(lbl);
     lt.colorSpace = THREE.SRGBColorSpace;
-    const word = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.2), new THREE.MeshBasicMaterial({ map: lt, transparent: true, depthWrite: false }));
-    word.rotation.x = -Math.PI / 2;
-    word.position.set(this.zone.x, 0.13, this.zone.z);
-    g.add(word);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.9), new THREE.MeshBasicMaterial({ map: lt, side: THREE.DoubleSide }));
+    board.position.set(R.x + R.r + 0.6, 2.1, R.z);
+    g.add(board); // face au sud : vue par le joueur qui arrive
+    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.7, 0.12), new THREE.MeshStandardMaterial({ color: '#555' }));
+    stick.position.set(R.x + R.r + 0.6, 0.85, R.z);
+    g.add(stick);
     // panneaux à chevrons à l'extérieur des virages
     const cc = document.createElement('canvas');
     cc.width = 256;
@@ -287,12 +304,137 @@ export class Race {
     return this.loading;
   }
 
-  // zone jaune de départ (sur la file de droite, avant la grille)
+  // rond jaune de départ (sur le trottoir)
   inZone(p) {
-    const z = this.zone;
-    const dx = p.x - z.x;
-    const dz = p.z - z.z;
-    return Math.abs(dx) < z.hw && Math.abs(dz) < z.hd;
+    return Math.hypot(p.x - RACE_RING.x, p.z - RACE_RING.z) < RACE_RING.r;
+  }
+
+  // flèches jaunes au sol tout le long du circuit, panneaux « tout droit » aux carrefours et murs invisibles
+  // (seulement pendant une course)
+  buildTrackGuides() {
+    const { P, L } = this.path;
+    const scene = this.game.scene;
+    const g = new THREE.Group();
+    g.visible = false;
+    // chevrons jaunes au sol
+    const cv = document.createElement('canvas');
+    cv.width = 128;
+    cv.height = 128;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#ffd400';
+    c.beginPath();
+    c.moveTo(64, 6);
+    c.lineTo(122, 70);
+    c.lineTo(122, 106);
+    c.lineTo(64, 50);
+    c.lineTo(6, 106);
+    c.lineTo(6, 70);
+    c.closePath();
+    c.fill();
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const am = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const ag = new THREE.PlaneGeometry(3.2, 3.2);
+    ag.rotateX(-Math.PI / 2);
+    const every = 12;
+    const count = Math.floor(L / every);
+    const arrows = new THREE.InstancedMesh(ag, am, count);
+    const m4 = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < count; i++) {
+      const a = this.at(i * every + 6);
+      // la pointe de la flèche (haut de l'image = -z local) vers le sens de la course
+      q.setFromAxisAngle(up, Math.atan2(-a.tx, -a.tz));
+      m4.compose(new THREE.Vector3(a.x, 0.12, a.z), q, new THREE.Vector3(1, 1, 1));
+      arrows.setMatrixAt(i, m4);
+    }
+    g.add(arrows);
+    // panneaux « tout droit » dans chaque rue qui part du circuit
+    const sc = document.createElement('canvas');
+    sc.width = 256;
+    sc.height = 128;
+    const k = sc.getContext('2d');
+    k.fillStyle = '#ffd400';
+    k.fillRect(0, 0, 256, 128);
+    k.fillStyle = '#111';
+    k.beginPath();
+    k.moveTo(236, 64);
+    k.lineTo(160, 14);
+    k.lineTo(160, 44);
+    k.lineTo(22, 44);
+    k.lineTo(22, 84);
+    k.lineTo(160, 84);
+    k.lineTo(160, 114);
+    k.closePath();
+    k.fill();
+    const stex = new THREE.CanvasTexture(sc);
+    stex.colorSpace = THREE.SRGBColorSpace;
+    const smat = new THREE.MeshBasicMaterial({ map: stex, side: THREE.DoubleSide });
+    const streets = [
+      { ax: 'x', v: 270 },
+      { ax: 'z', v: -270 },
+      { ax: 'x', v: -270 },
+      { ax: 'z', v: 270 },
+    ];
+    for (const st of streets) {
+      const inward = -Math.sign(st.v); // vers le centre de la ville
+      for (const [list, side] of [[ROADS_IN, inward], [ROADS_OUT, -inward]]) {
+        for (const cval of list) {
+          const cx = st.ax === 'x' ? st.v : cval;
+          const cz = st.ax === 'x' ? cval : st.v;
+          // sens de la course à cet endroit
+          let best = 0;
+          let bd = Infinity;
+          for (let i = 0; i < P.length; i++) {
+            const d = (P[i].x - cx) ** 2 + (P[i].z - cz) ** 2;
+            if (d < bd) {
+              bd = d;
+              best = i;
+            }
+          }
+          const t = P[best];
+          const sx = st.ax === 'x' ? cx + side * (WALL_OFF + 0.4) : cx;
+          const sz = st.ax === 'x' ? cz : cz + side * (WALL_OFF + 0.4);
+          const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), smat);
+          sign.position.set(sx, 2, sz);
+          sign.lookAt(cx, 2, cz); // face à la route
+          const right = new THREE.Vector3(1, 0, 0).applyQuaternion(sign.quaternion);
+          if (right.x * t.tx + right.z * t.tz < 0) sign.scale.x = -1; // la flèche montre le sens de la course
+          g.add(sign);
+        }
+      }
+    }
+    scene.add(g);
+    this.guides = g;
+    // murs invisibles des deux côtés de la route (un seul corps, ajouté au monde pendant la course)
+    const body = new CANNON.Body({ mass: 0 });
+    const seg = 8; // points par morceau de mur (16 m)
+    for (let i = 0; i < P.length; i += seg) {
+      const a = P[i];
+      const b = P[(i + seg) % P.length];
+      for (const side of [-1, 1]) {
+        const ax = a.x - a.tz * WALL_OFF * side;
+        const az = a.z + a.tx * WALL_OFF * side;
+        const bx = b.x - b.tz * WALL_OFF * side;
+        const bz = b.z + b.tx * WALL_OFF * side;
+        const len = Math.hypot(bx - ax, bz - az) + 1.2;
+        const yaw = Math.atan2(bx - ax, bz - az);
+        const qq = new CANNON.Quaternion();
+        qq.setFromEuler(0, yaw, 0);
+        body.addShape(new CANNON.Box(new CANNON.Vec3(0.3, 3, len / 2)), new CANNON.Vec3((ax + bx) / 2, 3, (az + bz) / 2), qq);
+      }
+    }
+    this.walls = body;
+  }
+
+  setGuides(on) {
+    if (!this.guides) this.buildTrackGuides();
+    this.guides.visible = on;
+    const w = this.game.world;
+    const inWorld = w.bodies.includes(this.walls);
+    if (on && !inWorld) w.addBody(this.walls);
+    if (!on && inWorld) w.removeBody(this.walls);
   }
 
   // progression du joueur sur le circuit (cherchée près de la dernière position connue)
@@ -338,6 +480,7 @@ export class Race {
     c.place(sp.x, c.body.position.y, sp.z, sp.yaw);
     this.game.resetStuntState();
     this.preload();
+    this.setGuides(true);
     if (this.pick) this.pick.classList.add('show');
     this.showHud('');
   }
@@ -348,6 +491,7 @@ export class Race {
     if (!lv || !RACE_LEVELS[lv]) {
       this.state = 'idle';
       this.block = true;
+      this.setGuides(false);
       return;
     }
     this.level = lv;
@@ -364,6 +508,7 @@ export class Race {
     } catch (e) {
       this.state = 'idle';
       this.block = true;
+      this.setGuides(false);
       G.ui.toast('Course indisponible', 'Impossible de charger les adversaires', 'bad');
       return;
     }
@@ -423,6 +568,7 @@ export class Race {
     this.block = true;
     if (this.pick) this.pick.classList.remove('show');
     this.setLights(-1);
+    this.setGuides(false);
     for (const b of this.bots) b.group.visible = false;
     if (msg) this.game.ui.toast('🏁 Course annulée', msg, 'bad');
     this.showHud('');
@@ -437,6 +583,7 @@ export class Race {
     const st = G.save.stats;
     st.races = (st.races || 0) + 1;
     if (place === 0) st.raceWins = (st.raceWins || 0) + 1;
+    this.setGuides(false);
     G.writeSaveNow();
     G.ui.popup([place === 0 ? '🏆 VICTOIRE !' : `${ord(place)} / 4`, prize ? `+${prize.toLocaleString('fr-FR')} $` : 'Pas de gain cette fois'], place === 0 ? '#7dff8a' : prize ? '#ffd400' : '#ff8a8a');
     setTimeout(() => {
@@ -471,14 +618,13 @@ export class Race {
     const G = this.game;
     const c = G.car;
     const p = c.body.position;
-    const pad = this.pad;
-    const dPad = Math.hypot(p.x - pad.x, p.z - pad.z);
+    const dPad = Math.hypot(p.x - RACE_RING.x, p.z - RACE_RING.z);
     this.padMesh.material.opacity = 0.35 + 0.2 * Math.sin(G.time * 4);
     if (this.state === 'idle') {
       if (dPad < 220 && !this.loading) this.preload();
-      if (this.block && dPad > 14) this.block = false;
+      if (this.block && dPad > 10) this.block = false;
       if (!this.block && this.inZone(p) && c.body.position.y < 3) this.open();
-      else if (!this.block && dPad < 60) this.showHud('🏁 <b>Course</b> : entre dans la zone jaune');
+      else if (!this.block && dPad < 60) this.showHud('🏁 <b>Course</b> : roule sur le rond jaune');
       else this.showHud('');
       return;
     }
