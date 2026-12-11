@@ -15,7 +15,7 @@ La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans
 
 | Niveau | Contenu |
 |---|---|
-| Basse | la plus fluide : pas d'ombres ni d'herbe 3D, vue moins lointaine |
+| Basse | la plus fluide : pas d'ombres, un peu d'herbe 3D près de la voiture, vue un peu moins lointaine |
 | Moyenne | ombres, herbe 3D, tout le décor (choisie automatiquement sur téléphone) |
 | Haute | ombres fines, effet de lumière (bloom) |
 | Ultra | image jusqu'à 2x plus nette, ombres encore plus fines, herbe dense et lointaine (choisie sur ordinateur) |

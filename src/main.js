@@ -307,12 +307,12 @@ class Game {
     const q = ['ultra', 'high', 'medium', 'low'].includes(this.save.settings.quality) ? this.save.settings.quality : 'ultra';
     this.quality = q;
     // 4 niveaux :
-    //  - low    : très léger (pas d'ombres ni d'herbe 3D, vue moins lointaine, physique 60 Hz)
+    //  - low    : léger (pas d'ombres, peu d'herbe 3D près de la voiture, vue un peu moins lointaine, physique 60 Hz)
     //  - medium : ombres, herbe 3D, tout le décor
     //  - high   : ombres fines 4096, effet de lumière (bloom)
     //  - ultra  : image jusqu'à 2x plus nette, ombres encore plus fines, herbe dense et lointaine, textures au max
     const Q = {
-      low: { pr: IS_TOUCH ? 0.85 : 1, shadow: 0, S: 85, bloom: false, grassN: 0, grassR: 48, fogNear: 250, fogFar: 1500, far: 1600, trees: 420, aniso: 4, hz: 60, stars: 350 },
+      low: { pr: IS_TOUCH ? 1 : 1.1, shadow: 0, S: 85, bloom: false, grassN: 2500, grassR: 34, fogNear: 400, fogFar: 2600, far: 2800, trees: 650, aniso: 8, hz: 60, stars: 600 },
       medium: { pr: 1.25, shadow: 1024, S: 85, bloom: false, grassN: 7000, grassR: 48, fogNear: 700, fogFar: 4200, far: 5000, trees: 900, aniso: 8, hz: 120, stars: 1e9 },
       high: { pr: 1.5, shadow: 4096, S: 85, bloom: true, grassN: 7000, grassR: 48, fogNear: 700, fogFar: 4200, far: 5000, trees: Infinity, aniso: 8, hz: 120, stars: 1e9 },
       ultra: { pr: 2, shadow: 4096, S: 60, bloom: true, grassN: 18000, grassR: 70, fogNear: 900, fogFar: 5200, far: 6000, trees: Infinity, aniso: 16, hz: 120, stars: 1e9 },
