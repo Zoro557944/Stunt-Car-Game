@@ -198,9 +198,11 @@
   #t-gas { margin-bottom: var(--padb, 0px); right: var(--padr); bottom: calc(var(--gap) + var(--lift, 0px)); }
   #t-brake { margin-bottom: var(--padb, 0px); right: calc(var(--padr) + var(--big) + var(--gap)); bottom: calc(var(--gap) + var(--lift, 0px)); }
   #t-nitro { margin-bottom: var(--padb, 0px); left: calc(var(--pad) + (var(--big) - var(--sm)) / 2); bottom: calc(var(--gap) * 2 + var(--big) + var(--liftl, 0px)); }
-  #t-hb { margin-bottom: var(--padb, 0px); left: calc(var(--pad) + var(--big) + var(--gap) + (var(--big) - var(--sm)) / 2); bottom: calc(var(--gap) * 2 + var(--big) + var(--liftl, 0px)); }
+  #t-hb { margin-bottom: var(--padb, 0px); right: calc(var(--padr) + (var(--big) - var(--sm)) / 2); bottom: calc(var(--gap) * 2 + var(--big) + var(--lift, 0px)); }
   /* écran très bas (barres Safari visibles) : un peu moins remonté pour ne pas toucher le badge 📅 */
-  @media (max-height: 250px) { html.touch { --liftl: 32px; } }
+  @media (max-height: 250px) { html.touch { --liftl: 32px; }
+    /* pas la place sous la minicarte : FAM se met juste à gauche de ▼ */
+    #t-hb { right: calc(var(--padr) + var(--big) * 2 + var(--gap) * 2); bottom: calc(var(--gap) + var(--lift, 0px) + (var(--big) - var(--sm)) / 2); } }
   /* paysage : ↺ / 🎥 alignés à droite de N2O / FAM (une seule rangée de 4 au-dessus des flèches) */
   @media (min-aspect-ratio: 1/1) {
     html.touch #quick { top: auto; left: calc(var(--pad) + var(--big) * 2 + var(--gap) * 2); bottom: calc(var(--gap) * 2 + var(--big) + var(--liftl, 0px)); margin-bottom: var(--padb, 0px); }
