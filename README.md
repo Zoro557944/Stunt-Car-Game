@@ -20,14 +20,6 @@ La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans
 | Haute | ombres fines, effet de lumière (bloom) |
 | Ultra | image jusqu'à 2x plus nette, ombres encore plus fines, herbe dense et lointaine (choisie sur ordinateur) |
 
-## ☁️ Synchronisation entre appareils
-
-Chaque partie a un identifiant secret. Charger son code de sauvegarde sur un autre appareil lie les deux :
-argent, voitures, peintures, quêtes, étoiles et stats restent synchronisés (toutes les 12 s entre appareils
-liés, tout de suite après un achat, et au retour sur l'onglet). Si deux appareils jouent en même temps, leurs
-changements sont fusionnés. Serveur : fonction Netlify `netlify/functions/sync.mjs` (`/api/sync`) avec
-Netlify Blobs ; rien à configurer. Hors du site Netlify (fichier local), la synchronisation est désactivée.
-
 ## 🔄 Mises à jour
 
 **Remise à zéro générale** : augmenter `RESET_ID` dans `src/save.js` efface la progression de tous les

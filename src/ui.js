@@ -302,7 +302,6 @@ export class UI {
   }
 
   openMenu(tab) {
-    if (this.game && this.game.cloud && (tab === 'garage' || tab === 'quests')) this.game.cloud.refreshSoon();
     const was = this.menuOpen ? this.tab : null;
     this.tab = tab || this.tab;
     if (this.tab === 'garage' && was !== 'garage') {
@@ -549,7 +548,6 @@ export class UI {
       </div>
       <h3>Sauvegarde</h3>
       <p class="muted">Ta partie (argent, voitures, quêtes) est sauvegardée automatiquement dans ce navigateur, en 3 copies, toutes les 3 secondes et à la fermeture. Elle est conservée quand le jeu est mis à jour. Pour la transférer sur un autre appareil, copie ton code de sauvegarde.</p>
-      <p class="muted">☁️ <b>Synchronisation</b> : une fois ton code chargé sur un autre appareil (téléphone, iPad, PC…), les appareils restent <b>synchronisés automatiquement</b> (argent, voitures, peintures, quêtes, étoiles), il faut juste être connecté à Internet.</p>
       <p class="muted">⚠️ <b>Chaque code est à usage unique</b> : une fois chargé, il ne marche plus. Pour charger ta partie une autre fois, il faudra copier un nouveau code.</p>
       <div class="opts">
         <button class="btn" id="save-copy">Copier mon code de sauvegarde</button>

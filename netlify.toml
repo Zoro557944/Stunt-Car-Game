@@ -4,11 +4,6 @@
   command = "rm -rf public && mkdir -p public && cp index.html robots.txt sitemap.xml manifest.webmanifest version.json public/ && cp -r dist icons public/"
   publish = "public"
 
-# Synchronisation des parties entre appareils : fonction /api/sync (stockage Netlify Blobs)
-[functions]
-  directory = "netlify/functions"
-  node_bundler = "esbuild"
-
 [build.environment]
   NODE_VERSION = "20"
 

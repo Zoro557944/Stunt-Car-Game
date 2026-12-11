@@ -9,7 +9,6 @@
     "cars": "node tools/pack-cars.mjs"
   },
   "dependencies": {
-    "@netlify/blobs": "^11.1.13",
     "cannon-es": "0.20.0",
     "three": "0.160.0"
   },

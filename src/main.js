@@ -17,7 +17,6 @@ import { createSky, GrassField, skyEnvironment } from './scenery.js';
 import { Effects } from './effects.js';
 import { batchStatic, cullTrees, mergeStaticBodies } from './perf.js';
 import { BUILD_ID } from './version.js';
-import { Cloud } from './cloud.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -150,10 +149,6 @@ class Game {
     window.addEventListener('beforeunload', () => writeSave(this.save));
     window.addEventListener('pagehide', () => writeSave(this.save)); // iPhone : fermeture de l'onglet / de l'app
     this.watchVersion();
-    // partie synchronisée en ligne entre les appareils liés par un code de sauvegarde
-    writeSave(this.save);
-    this.cloud = new Cloud(this);
-    this.cloud.start();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         writeSave(this.save);
@@ -544,8 +539,6 @@ class Game {
     this.ui.toast('Nouvelle voiture !', `${def.brand} ${def.name}`, 'good');
     this.selectCar(id);
     this.quests.check();
-    writeSave(this.save);
-    if (this.cloud) this.cloud.sync(); // l'achat arrive tout de suite sur les autres appareils
   }
 
   // Achat d'une peinture pour la voiture affichée dans le garage (qui doit être possédée)
@@ -558,7 +551,6 @@ class Game {
       this.model.visual.paintOrig = this.model.visual.paint.map((mt) => mt.color.clone());
     }
     writeSave(this.save);
-    if (this.cloud) this.cloud.sync();
     return true;
   }
 
@@ -604,32 +596,17 @@ class Game {
 
   async resetProgress() {
     this.noSave = true; // plus aucune écriture avant le rechargement
-    Cloud.forget(); // nouvelle partie : plus liée aux autres appareils
     await resetSave();
     location.reload();
   }
 
   // remplace la partie par celle d'un code de sauvegarde
   loadFromCode(save) {
-    Cloud.forget(); // au prochain lancement, cet appareil reprend la partie en ligne liée à ce code
     this.noSave = false;
     this.save = save;
     writeSave(save);
     this.noSave = true;
     setTimeout(() => location.reload(), 300);
-  }
-
-  // la partie a changé sur un autre appareil : étoiles, menus et sauvegarde locale à jour
-  onCloudUpdate() {
-    for (const st of this.stars || []) {
-      const f = !!this.save.starsFound[st.i];
-      st.found = f;
-      st.mesh.visible = !f;
-    }
-    writeSave(this.save);
-    const ui = this.ui;
-    if (ui && ui.menuOpen && (ui.tab === 'garage' || ui.tab === 'quests')) ui.renderMenu();
-    if (ui && ui.renderQuestHud) ui.renderQuestHud();
   }
 
   heading() {
