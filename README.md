@@ -91,7 +91,9 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
 - Départ : le **rond jaune** avec la pancarte « COURSE », sur le trottoir de la rue est (ou **Course 🏁** dans la carte, qui place juste devant).
 - Pendant la course : flèches jaunes au sol, panneaux « tout droit » aux carrefours et murs invisibles de chaque côté.
 - On choisit la difficulté, puis compte à rebours **5 → 0** avec 5 feux rouges qui passent au vert : GO !
-- **2 tours** du boulevard qui fait le tour de la ville, contre 3 pilotes (voitures « fantômes », sans collision).
+- **Un grand tour (10 km)** contre 3 pilotes (voitures « fantômes », sans collision) : départ rue est, demi-tour
+  de la ville, route de campagne vers l'autoroute, presque tout le tour de l'autoroute, retour en ville par une
+  autre route de campagne (tracé dans `src/raceroute.js`).
 - Les adversaires ne dépassent **jamais la vitesse max de la voiture du joueur**.
 - Gains : **1er 5 000 $, 2e 3 000 $, 3e 2 000 $** — Facile −15 %, Normal, Difficile +15 %.
 - Course annulée si on se téléporte, change de voiture ou quitte le circuit.

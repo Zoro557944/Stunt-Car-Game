@@ -1,3 +1,4 @@
+import { RACE_RAIL_GAPS, raceLinkDist, buildRacePath } from './raceroute.js';
 // Construction de l'open world : ville + parc à bosses, aéroport à rampes, stunt park,
 // champ de terre, collines, campagne avec arbres et autoroute périphérique.
 import * as THREE from 'three';
@@ -207,7 +208,9 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
           else B.box({ x: c, z: mid, w: 1.4, h: 0.9, d: len, mat: M.concreteSolid, uvScale: 6 });
         }
         // glissières : côté extérieur continu, côté intérieur ouvert à l'échangeur
-        for (const [edge, gaps] of [[side * (ext + 1.2), []], [-side * (ext + 1.2), [[0, 16]]]]) {
+        // côté sud : ouvertures en plus pour l'entrée et la sortie de la course (voir raceroute.js)
+        const innerGaps = side === 1 && horiz ? [[0, 16], ...RACE_RAIL_GAPS] : [[0, 16]];
+        for (const [edge, gaps] of [[side * (ext + 1.2), []], [-side * (ext + 1.2), innerGaps]]) {
           for (const [a, b] of runs(-C, C, gaps)) {
             const mid = (a + b) / 2;
             const len = b - a;
@@ -234,6 +237,60 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
         B.arcWall(cx, cz, RC - ext - 1.2, A0, A1, 0.85, 0.35, metal);
       }
     }
+  }
+
+  // ---------------- ROUTES DE LA COURSE (ville <-> autoroute, voir raceroute.js) ----------------
+  // ruban de bitume qui suit exactement la trajectoire de la course, virages arrondis compris
+  {
+    const { P } = buildRacePath(2);
+    const W = 14;
+    const onLink = (p) => raceLinkDist(p.x, p.z) < 14 && !(Math.abs(p.x) <= 286 && Math.abs(p.z) <= 286) && Math.abs(p.x) < 1029 && Math.abs(p.z) < 1029;
+    let run = [];
+    const flush = () => {
+      if (run.length > 1) {
+        const pos = [];
+        const uv = [];
+        const idx = [];
+        let v = 0;
+        run.forEach((p, i) => {
+          if (i) v += Math.hypot(p.x - run[i - 1].x, p.z - run[i - 1].z) / 14;
+          const nx = -p.tz * (W / 2);
+          const nz = p.tx * (W / 2);
+          pos.push(p.x - nx, 0.06, p.z - nz, p.x + nx, 0.06, p.z + nz);
+          uv.push(0, v, 1, v);
+          if (i) {
+            const a = (i - 1) * 2;
+            idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+          }
+        });
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        if (geo.attributes.normal.getY(0) < 0) {
+          // faces vers le haut
+          for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+          geo.setIndex(idx);
+          geo.computeVertexNormals();
+        }
+        const m = new THREE.Mesh(geo, M.road);
+        m.receiveShadow = true;
+        scene.add(m);
+        // carte : morceaux de 20 m
+        for (let i = 0; i < run.length - 10; i += 10) {
+          const a = run[i];
+          const b = run[i + 10];
+          B.map.push({ t: 'rect', x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, w: W, d: Math.hypot(b.x - a.x, b.z - a.z) + 2, rot: Math.atan2(b.x - a.x, b.z - a.z), c: '#55585e', ground: true });
+        }
+      }
+      run = [];
+    };
+    for (const p of P) {
+      if (onLink(p)) run.push(p);
+      else flush();
+    }
+    flush();
   }
 
   // ---------------- VILLE ----------------
@@ -632,7 +689,9 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     const r = R(6, 22);
     if (inZone(x, z, r + 5) || nearRoad(x, z)) continue;
     if (nearRing(x, z, r + 24) || Math.abs(x) < r + 12 || Math.abs(z) < r + 12) continue;
-    B.hill({ x, z, r, h: R(0.8, Math.min(5, r * 0.22)), mat: M.hill });
+    const h = R(0.8, Math.min(5, r * 0.22));
+    if (raceLinkDist(x, z) < r + 14) continue; // route de campagne de la course : dégagée (même tirage au sort)
+    B.hill({ x, z, r, h, mat: M.hill });
   }
   // Arbres (instancés)
   const treePos = [];
@@ -661,6 +720,10 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   }
   // bosses de terre dans l'herbe (avec tache de terre autour)
   const dirtMound = (x, z, r, h) => {
+    if (raceLinkDist(x, z) < r * 1.6 + 12) {
+      rnd(); // même tirage au sort que la tache de terre (le reste de la carte ne bouge pas)
+      return;
+    }
     B.bump({ x, z, r, h, mat: M.dirtSolid, mapColor: '#7a5233' });
     const g = new THREE.PlaneGeometry(r * 3.2, r * 3.2).rotateX(-Math.PI / 2);
     const uv = g.attributes.uv;
@@ -702,6 +765,21 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     const [tx, tz] = treePos[k];
     if (hl.some((hh) => Math.hypot(tx - hh.x, tz - hh.z) < hh.r * 0.85 && hh.h > 0.8)) treePos.splice(k, 1);
   }
+  // routes de campagne de la course : les arbres trop près sont décalés sur le côté (même nombre d'arbres)
+  for (const t of treePos) {
+    const d = raceLinkDist(t[0], t[1]);
+    if (d < 14) {
+      // premier emplacement libre à côté (hors de la route, des zones et des autres routes)
+      for (const off of [20, -20, 26, -26, 32, -32, 40, -40]) {
+        const cand = [[t[0] + off, t[1]], [t[0], t[1] + off]].find(([x, z]) => raceLinkDist(x, z) >= 16 && treeOk(x, z));
+        if (cand) {
+          t[0] = cand[0];
+          t[1] = cand[1];
+          break;
+        }
+      }
+    }
+  }
   // collisions des troncs
   for (const [x, z, sc] of treePos) {
     const b = new CANNON.Body({ mass: 0, material: groundMat });
@@ -731,6 +809,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     if (Math.abs(x) < 61 && Math.abs(z) < 61) return true; // parc
     if (Math.abs(x) > 1140 || Math.abs(z) > 1140) return false;
     if (nearRoad(x, z)) return false;
+    if (raceLinkDist(x, z) < 10) return false; // routes de la course
     return !ZONES.some((zn) => zn.id !== 'hills' && zn.id !== 'park' && x > zn.x0 - 2 && x < zn.x1 + 2 && z > zn.z0 - 2 && z < zn.z1 + 2);
   };
   stars.push(...extraStars);
