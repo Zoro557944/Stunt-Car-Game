@@ -22,7 +22,7 @@ const USED = 'stuntcar_used_codes';
 function newId() {
   const a = new Uint32Array(3);
   (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => (a[i] = (Math.random() * 2 ** 32) >>> 0));
-  return [...a].map((x) => x.toString(36)).join('');
+  return [...a].map((x) => x.toString(36).padStart(7, '0')).join('');
 }
 function readUsed() {
   try {
@@ -47,6 +47,7 @@ export function defaultSave() {
     v: VERSION,
     reset: RESET_ID,
     usedCodes: [], // codes déjà chargés (un code ne sert qu'une fois)
+    syncId: newId(), // identifiant secret de la partie en ligne (partagé par les appareils liés)
     savedAt: 0,
     money: 2000,
     owned: ['cayman'],
@@ -82,6 +83,7 @@ export function normalizeSave(data) {
   if (!s.owned.includes(s.current)) s.current = s.owned[0];
   s.savedAt = Number(data.savedAt) || 0;
   s.usedCodes = Array.isArray(data.usedCodes) ? data.usedCodes.filter((x) => typeof x === 'string').slice(-500) : [];
+  s.syncId = typeof data.syncId === 'string' && /^[a-z0-9]{12,48}$/.test(data.syncId) ? data.syncId : newId();
   return s;
 }
 
