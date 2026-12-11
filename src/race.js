@@ -1,11 +1,10 @@
-// Course dans la ville : 2 tours du boulevard qui fait le tour de la ville, contre 3 pilotes.
+// Course : un tour de 5 km (ville, aéroport, tronçon d'autoroute, Stunt Park, retour en ville), contre 3 pilotes.
 // Départ : rouler sur le rond jaune (trottoir de la rue est, ou « Course 🏁 » dans la carte), choisir la
 // difficulté, puis compte à rebours 5 -> 0 avec 5 feux rouges qui passent au vert au départ.
 // Gains selon la place : 1er 5 000 $, 2e 3 000 $, 3e 2 000 $ (facile -15 %, normal, difficile +15 %).
 // Les adversaires ne dépassent jamais la vitesse max de la voiture du joueur. Ce sont des voitures
 // « fantômes » : elles ne bloquent pas et ne poussent pas le joueur.
 import * as THREE from 'three';
-import * as CANNON from 'cannon-es';
 import { carById } from './cars.js';
 import { buildCarVisual } from './carmodel.js';
 import { loadRealModel } from './realcar.js';
@@ -15,28 +14,25 @@ export const RACE_LAPS = 1; // un seul grand tour : ville + autoroute (voir race
 export const RACE_PRIZES = [5000, 3000, 2000];
 // difficulté : gains et niveau des adversaires (vitesse max, accélération, vitesse en virage, rattrapage)
 export const RACE_LEVELS = {
-  easy: { name: 'Facile', gain: 0.85, top: 0.9, acc: 0.8, lat: 0.82, band: 0.6 },
-  normal: { name: 'Normal', gain: 1, top: 0.97, acc: 1, lat: 1, band: 1 },
-  hard: { name: 'Difficile', gain: 1.15, top: 1, acc: 1.1, lat: 1.08, band: 1.3 },
+  easy: { name: 'Facile', gain: 0.85, top: 0.92, acc: 0.95, lat: 0.88, band: 0.6 },
+  normal: { name: 'Normal', gain: 1, top: 0.97, acc: 1.2, lat: 1.05, band: 1 },
+  hard: { name: 'Difficile', gain: 1.15, top: 1, acc: 1.45, lat: 1.18, band: 1.3 },
 };
 export const racePrize = (place, lv) => Math.round(((RACE_PRIZES[place] || 0) * RACE_LEVELS[lv].gain) / 10) * 10;
 const START = RACE_START; // ligne de départ / d'arrivée (rue est, vers le nord)
 const PLAYER_SLOT = { s: -14, lane: 3.2 };
 // rond jaune sur le trottoir (à côté de la rue : on ne le traverse pas en roulant dans la rue)
-export const RACE_RING = { x: 284, z: 234, r: 6 }; // 12 m de large : du bord de la rue jusque sur l'herbe
+export const RACE_RING = { x: 284, z: 50, r: 6 }; // 12 m de large : du bord de la rue est jusque sur l'herbe
 // téléportation « Course » : juste devant le rond, tourné vers lui
-export const RACE_SPAWN = { id: 'race', name: 'Course 🏁', x: 284, z: 252, yaw: 0 };
-const WALL_OFF = 7.6; // murs invisibles de chaque côté de la route pendant la course
+export const RACE_SPAWN = { id: 'race', name: 'Course 🏁', x: 284, z: 28, yaw: Math.PI };
+const SIGN_OFF = 8; // panneaux « tout droit » au bord de la route
 // carrefours où l'on pourrait quitter le circuit : panneau jaune « tout droit » (pendant la course)
 const OPENINGS = [
-  // ville : rue est, rue nord, rue ouest, et les deux bouts de la rue sud
-  [262, 170], [262, 70], [262, -70], [262, -170], [278, 0],
-  [170, -262], [70, -262], [-70, -262], [-170, -262], [0, -278],
-  [-262, -170], [-262, -70], [-262, 70], [-262, 170], [-278, 0],
-  [-262, 270], [262, 270],
-  // autoroute : échangeurs (glissière intérieure et terre-plein)
-  [-1031, 0], [-1049, 0], [0, -1031], [0, -1049], [1031, 0], [1049, 0],
-];
+  // ville : rue est, rue sud, rue x = -70 (carrefours des deux côtés)
+  [262, 70], [262, 170],
+  [170, 262], [70, 262], [0, 278],
+  [-78, 170], [-62, 170], [-78, 70], [-62, 70], [-78, -70], [-62, -70], [-78, -170], [-62, -170],
+]
 const BOTS = [
   { name: 'Léo', car: 'r8', color: null, s: -4, lane: -3.2, k: 0.95 },
   { name: 'Sacha', car: 'huracan', color: '#1d6bff', s: -4, lane: 3.2, k: 0.975 },
@@ -165,7 +161,7 @@ export class Race {
     const bh = 4;
     const by = 6;
     const bx = R.x + 1.5;
-    const bz = R.z - R.r - 2; // juste après le rond (les poteaux ne sont pas dans le rond)
+    const bz = R.z + R.r + 2; // juste après le rond (les poteaux ne sont pas dans le rond)
     const bmat = new THREE.MeshBasicMaterial({ map: lt });
     for (const rot of [0, Math.PI]) {
       const face = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), bmat);
@@ -266,7 +262,7 @@ export class Race {
     return Math.hypot(p.x - RACE_RING.x, p.z - RACE_RING.z) < RACE_RING.r;
   }
 
-  // flèches jaunes au sol tout le long du circuit, panneaux « tout droit » aux carrefours et murs invisibles
+  // flèches jaunes au sol tout le long du circuit et panneaux « tout droit » aux carrefours
   // (seulement pendant une course)
   buildTrackGuides() {
     const { P, L } = this.path;
@@ -344,7 +340,7 @@ export class Race {
       const nz = t.tx;
       const side = Math.sign((ox - t.x) * nx + (oz - t.z) * nz) || 1;
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), smat);
-      sign.position.set(t.x + nx * side * (WALL_OFF + 0.4), 2, t.z + nz * side * (WALL_OFF + 0.4));
+      sign.position.set(t.x + nx * side * (SIGN_OFF + 0.4), 2, t.z + nz * side * (SIGN_OFF + 0.4));
       sign.lookAt(t.x, 2, t.z); // face à la route
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(sign.quaternion);
       if (right.x * t.tx + right.z * t.tz < 0) sign.scale.x = -1; // la flèche montre le sens de la course
@@ -352,39 +348,12 @@ export class Race {
     }
     scene.add(g);
     this.guides = g;
-    // murs invisibles des deux côtés de la route (par paquets de 160 m : la physique ne teste que les murs proches)
-    this.walls = [];
-    let body = null;
-    const seg = 8; // points par morceau de mur (16 m)
-    for (let i = 0; i < P.length; i += seg) {
-      if (!body || body.shapes.length >= 20) {
-        body = new CANNON.Body({ mass: 0 });
-        this.walls.push(body);
-      }
-      const a = P[i];
-      const b = P[(i + seg) % P.length];
-      for (const side of [-1, 1]) {
-        const ax = a.x - a.tz * WALL_OFF * side;
-        const az = a.z + a.tx * WALL_OFF * side;
-        const bx = b.x - b.tz * WALL_OFF * side;
-        const bz = b.z + b.tx * WALL_OFF * side;
-        const len = Math.hypot(bx - ax, bz - az) + 1.2;
-        const yaw = Math.atan2(bx - ax, bz - az);
-        const qq = new CANNON.Quaternion();
-        qq.setFromEuler(0, yaw, 0);
-        body.addShape(new CANNON.Box(new CANNON.Vec3(0.3, 3, len / 2)), new CANNON.Vec3((ax + bx) / 2, 3, (az + bz) / 2), qq);
-      }
-    }
   }
 
   setGuides(on) {
     if (!this.guides) this.buildTrackGuides();
     this.guides.visible = on;
     if (this.chevrons) this.chevrons.visible = on;
-    const w = this.game.world;
-    const inWorld = w.bodies.includes(this.walls[0]);
-    if (on && !inWorld) for (const b of this.walls) w.addBody(b);
-    if (!on && inWorld) for (const b of this.walls) w.removeBody(b);
   }
 
   // progression du joueur sur le circuit (cherchée près de la dernière position connue)
@@ -410,7 +379,7 @@ export class Race {
   buildPicker() {
     if (!this.pick) return;
     const fmt = (n) => n.toLocaleString('fr-FR');
-    this.pick.innerHTML = `<div class="box"><h2>🏁 Course</h2><p>Un grand tour : la ville, puis l'autoroute, retour en ville · contre 3 pilotes</p>
+    this.pick.innerHTML = `<div class="box"><h2>🏁 Course</h2><p>Un tour de 5 km : la ville, un tronçon d'autoroute et retour · contre 3 pilotes</p>
       <div class="lv">${Object.entries(RACE_LEVELS)
         .map(([id, L]) => `<button class="btn lv-${id}" data-lv="${id}"><b>${L.name}</b><span>${L.gain === 1 ? 'gains normaux' : (L.gain > 1 ? '+' : '') + Math.round((L.gain - 1) * 100) + ' % de gains'}</span><span>1er ${fmt(racePrize(0, id))} $ · 2e ${fmt(racePrize(1, id))} $ · 3e ${fmt(racePrize(2, id))} $</span></button>`)
         .join('')}</div>

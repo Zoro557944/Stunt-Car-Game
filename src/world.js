@@ -1,4 +1,4 @@
-import { RACE_RAIL_GAPS, raceLinkDist, buildRacePath } from './raceroute.js';
+import { raceRouteDist } from './raceroute.js';
 // Construction de l'open world : ville + parc à bosses, aéroport à rampes, stunt park,
 // champ de terre, collines, campagne avec arbres et autoroute périphérique.
 import * as THREE from 'three';
@@ -34,7 +34,7 @@ export const SPAWNS = [
   { id: 'mega', name: 'Méga tremplin', x: 880, z: 200, yaw: 0 },
   { id: 'dirt', name: 'Champ de terre', x: -560, z: 0, yaw: DIRS.W },
   { id: 'hills', name: 'Collines', x: 0, z: 630, yaw: DIRS.S },
-  { id: 'race', name: 'Course 🏁', x: 284, z: 252, yaw: 0 }, // devant le rond jaune de la course (voir RACE_SPAWN dans race.js)
+  { id: 'race', name: 'Course 🏁', x: 284, z: 28, yaw: Math.PI }, // devant le rond jaune de la course (voir RACE_SPAWN dans race.js)
 ];
 
 export function buildWorld(scene, world, groundMat, assets = {}) {
@@ -166,8 +166,9 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   ];
   for (const r of roads) B.road(r[0], r[1], r[2], r[3], RW, M.road);
   // petits tremplins le long des routes
+  // (les tremplins de la route est et de la route nord sont retirés : elles font partie du circuit de course)
   for (const [x, z, dir] of [
-    [-420, 10, 'W'], [420, -10, 'E'], [-10, -420, 'N'], [10, 420, 'S'],
+    [-420, 10, 'W'], [10, 420, 'S'],
   ]) kicker(x, z, dir, { w: 8, L: 10, h: 2 });
 
   // ---------------- AUTOROUTE GÉANTE (tour complet de la carte) ----------------
@@ -208,9 +209,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
           else B.box({ x: c, z: mid, w: 1.4, h: 0.9, d: len, mat: M.concreteSolid, uvScale: 6 });
         }
         // glissières : côté extérieur continu, côté intérieur ouvert à l'échangeur
-        // côté sud : ouvertures en plus pour l'entrée et la sortie de la course (voir raceroute.js)
-        const innerGaps = side === 1 && horiz ? [[0, 16], ...RACE_RAIL_GAPS] : [[0, 16]];
-        for (const [edge, gaps] of [[side * (ext + 1.2), []], [-side * (ext + 1.2), innerGaps]]) {
+        for (const [edge, gaps] of [[side * (ext + 1.2), []], [-side * (ext + 1.2), [[0, 16]]]]) {
           for (const [a, b] of runs(-C, C, gaps)) {
             const mid = (a + b) / 2;
             const len = b - a;
@@ -237,60 +236,6 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
         B.arcWall(cx, cz, RC - ext - 1.2, A0, A1, 0.85, 0.35, metal);
       }
     }
-  }
-
-  // ---------------- ROUTES DE LA COURSE (ville <-> autoroute, voir raceroute.js) ----------------
-  // ruban de bitume qui suit exactement la trajectoire de la course, virages arrondis compris
-  {
-    const { P } = buildRacePath(2);
-    const W = 14;
-    const onLink = (p) => raceLinkDist(p.x, p.z) < 14 && !(Math.abs(p.x) <= 286 && Math.abs(p.z) <= 286) && Math.abs(p.x) < 1029 && Math.abs(p.z) < 1029;
-    let run = [];
-    const flush = () => {
-      if (run.length > 1) {
-        const pos = [];
-        const uv = [];
-        const idx = [];
-        let v = 0;
-        run.forEach((p, i) => {
-          if (i) v += Math.hypot(p.x - run[i - 1].x, p.z - run[i - 1].z) / 14;
-          const nx = -p.tz * (W / 2);
-          const nz = p.tx * (W / 2);
-          pos.push(p.x - nx, 0.06, p.z - nz, p.x + nx, 0.06, p.z + nz);
-          uv.push(0, v, 1, v);
-          if (i) {
-            const a = (i - 1) * 2;
-            idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-          }
-        });
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-        geo.setIndex(idx);
-        geo.computeVertexNormals();
-        if (geo.attributes.normal.getY(0) < 0) {
-          // faces vers le haut
-          for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
-          geo.setIndex(idx);
-          geo.computeVertexNormals();
-        }
-        const m = new THREE.Mesh(geo, M.road);
-        m.receiveShadow = true;
-        scene.add(m);
-        // carte : morceaux de 20 m
-        for (let i = 0; i < run.length - 10; i += 10) {
-          const a = run[i];
-          const b = run[i + 10];
-          B.map.push({ t: 'rect', x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, w: W, d: Math.hypot(b.x - a.x, b.z - a.z) + 2, rot: Math.atan2(b.x - a.x, b.z - a.z), c: '#55585e', ground: true });
-        }
-      }
-      run = [];
-    };
-    for (const p of P) {
-      if (onLink(p)) run.push(p);
-      else flush();
-    }
-    flush();
   }
 
   // ---------------- VILLE ----------------
@@ -373,8 +318,8 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
       const opts = { w: 6, L: big ? 12 : 9, h: big ? 2.6 : 1.8, mat: big ? M.rampRed : M.ramp };
       const alongX = rnd() < 0.5;
       if ((si * 7 + k * 3) % 3 === 0) continue; // environ 1 sur 3 retiré
-      // boulevard du tour de la ville = circuit de la course : pas de tremplin (les tirages au sort restent les mêmes)
-      if (Math.abs(p) === 270) continue;
+      // rues du circuit de la course : pas de tremplin (les tirages au sort restent les mêmes)
+      if (Math.abs(p) === 270 || (p === -70 && !alongX)) continue;
       if (alongX) kicker(mid, p + lane, (k + si) % 2 ? 'E' : 'W', opts);
       else kicker(p + lane, mid, (k + si) % 2 ? 'N' : 'S', opts);
     }
@@ -690,7 +635,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     if (inZone(x, z, r + 5) || nearRoad(x, z)) continue;
     if (nearRing(x, z, r + 24) || Math.abs(x) < r + 12 || Math.abs(z) < r + 12) continue;
     const h = R(0.8, Math.min(5, r * 0.22));
-    if (raceLinkDist(x, z) < r + 14) continue; // route de campagne de la course : dégagée (même tirage au sort)
+    if (raceRouteDist(x, z) < r + 12) continue; // pas de bosse sur le circuit de la course (même tirage au sort)
     B.hill({ x, z, r, h, mat: M.hill });
   }
   // Arbres (instancés)
@@ -720,7 +665,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   }
   // bosses de terre dans l'herbe (avec tache de terre autour)
   const dirtMound = (x, z, r, h) => {
-    if (raceLinkDist(x, z) < r * 1.6 + 12) {
+    if (raceRouteDist(x, z) < r * 1.6 + 10) {
       rnd(); // même tirage au sort que la tache de terre (le reste de la carte ne bouge pas)
       return;
     }
@@ -765,18 +710,15 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     const [tx, tz] = treePos[k];
     if (hl.some((hh) => Math.hypot(tx - hh.x, tz - hh.z) < hh.r * 0.85 && hh.h > 0.8)) treePos.splice(k, 1);
   }
-  // routes de campagne de la course : les arbres trop près sont décalés sur le côté (même nombre d'arbres)
+  // circuit de la course : un arbre trop près est décalé sur le côté (même nombre d'arbres)
   for (const t of treePos) {
-    const d = raceLinkDist(t[0], t[1]);
-    if (d < 14) {
-      // premier emplacement libre à côté (hors de la route, des zones et des autres routes)
-      for (const off of [20, -20, 26, -26, 32, -32, 40, -40]) {
-        const cand = [[t[0] + off, t[1]], [t[0], t[1] + off]].find(([x, z]) => raceLinkDist(x, z) >= 16 && treeOk(x, z));
-        if (cand) {
-          t[0] = cand[0];
-          t[1] = cand[1];
-          break;
-        }
+    if (raceRouteDist(t[0], t[1]) >= 12) continue;
+    for (const off of [18, -18, 24, -24, 30, -30, 40, -40]) {
+      const cand = [[t[0] + off, t[1]], [t[0], t[1] + off]].find(([x, z]) => raceRouteDist(x, z) >= 14 && treeOk(x, z));
+      if (cand) {
+        t[0] = cand[0];
+        t[1] = cand[1];
+        break;
       }
     }
   }
@@ -809,7 +751,6 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     if (Math.abs(x) < 61 && Math.abs(z) < 61) return true; // parc
     if (Math.abs(x) > 1140 || Math.abs(z) > 1140) return false;
     if (nearRoad(x, z)) return false;
-    if (raceLinkDist(x, z) < 10) return false; // routes de la course
     return !ZONES.some((zn) => zn.id !== 'hills' && zn.id !== 'park' && x > zn.x0 - 2 && x < zn.x1 + 2 && z > zn.z0 - 2 && z < zn.z1 + 2);
   };
   stars.push(...extraStars);

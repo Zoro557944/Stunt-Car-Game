@@ -1,60 +1,34 @@
-// Tracé de la course (un seul grand tour) :
-// départ rue est de la ville -> demi-tour de la ville (nord puis ouest) -> route de campagne vers le sud-ouest
-// -> autoroute (presque tout le tour, sens horaire vu de dessus) -> route de campagne au sud-est
-// -> retour en ville et ligne d'arrivée.
-// Partagé par world.js (arbres / bosses retirés des routes de campagne, glissière ouverte) et race.js.
+// Tracé de la course (un tour, environ 5 km), uniquement sur des routes et des zones qui existent déjà :
+// départ rue est de la ville (vers le sud) -> rue sud -> rue x = -70 (vers le nord) -> route nord
+// -> aéroport (contourne le terminal) -> autoroute : petit tronçon (côté nord puis virage nord-est et côté est)
+// -> route est à travers le Stunt Park (passe à côté du méga tremplin) -> retour en ville et ligne d'arrivée.
+// Partagé par race.js (trajectoire, flèches, panneaux) et la carte.
 
-export const RACE_START = { x: 270, z: 200 };
+export const RACE_START = { x: 270, z: 120 };
 // points de passage (angles arrondis de rayon r), dans l'ordre, après la ligne de départ
 export const RACE_WAYPOINTS = [
-  { x: 270, z: -270, r: 26 },
-  { x: -270, z: -270, r: 26 },
-  { x: -270, z: 400, r: 40 },
-  { x: -440, z: 400, r: 40 },
-  { x: -440, z: 1040, r: 40 }, // entrée sur l'autoroute (chaussée intérieure, vers l'ouest)
-  { x: -1040, z: 1040, r: 390 },
-  { x: -1040, z: -1040, r: 390 },
+  { x: 270, z: 270, r: 26 },
+  { x: -70, z: 270, r: 26 },
+  { x: -70, z: -270, r: 26 },
+  { x: 0, z: -270, r: 26 },
+  { x: 0, z: -559, r: 40 }, // aéroport (sur le goudron) : on contourne le terminal par l'ouest
+  { x: -255, z: -559, r: 40 },
+  { x: -255, z: -720, r: 40 },
+  { x: -30, z: -720, r: 40 },
+  { x: -30, z: -940, r: 40 },
+  { x: 0, z: -990, r: 40 },
+  { x: 0, z: -1040, r: 20 }, // autoroute (chaussée intérieure), vers l'est
   { x: 1040, z: -1040, r: 390 },
-  { x: 1040, z: 1040, r: 390 },
-  { x: 420, z: 1040, r: 40 }, // sortie de l'autoroute (vers le nord)
-  { x: 420, z: 330, r: 40 },
-  { x: 270, z: 330, r: 40 },
-];
-// ouvertures dans la glissière intérieure de l'autoroute (côté sud) pour l'entrée et la sortie
-export const RACE_RAIL_GAPS = [
-  [-462, 34],
-  [442, 34],
-];
-// routes de campagne (dégagées : ni arbre, ni bosse)
-const LINKS = [
-  [
-    [-270, 280],
-    [-270, 400],
-    [-440, 400],
-    [-440, 1025],
-  ],
-  [
-    [420, 1025],
-    [420, 330],
-    [270, 330],
-    [270, 280],
-  ],
+  { x: 1040, z: 0, r: 20 }, // sortie à l'échangeur est, vers la ville
+  { x: 950, z: 0, r: 30 }, // Stunt Park : on passe entre le méga tremplin et les autres modules
+  { x: 930, z: -35, r: 30 },
+  { x: 620, z: -35, r: 30 },
+  { x: 590, z: -14, r: 20 }, // ouverture à l'entrée du Stunt Park
+  { x: 540, z: -14, r: 20 },
+  { x: 510, z: 0, r: 30 },
+  { x: 270, z: 0, r: 26 },
 ];
 
-function segDist(px, pz, ax, az, bx, bz) {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const L2 = dx * dx + dz * dz || 1;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L2));
-  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
-}
-
-// distance d'un point aux routes de campagne de la course
-export function raceLinkDist(x, z) {
-  let d = Infinity;
-  for (const L of LINKS) for (let i = 1; i < L.length; i++) d = Math.min(d, segDist(x, z, L[i - 1][0], L[i - 1][1], L[i][0], L[i][1]));
-  return d;
-}
 
 // trajectoire régulière (un point tous les `step` m) : lignes droites + vrais arcs de cercle aux angles
 export function buildRacePath(step = 2) {
@@ -123,4 +97,16 @@ export function buildRacePath(step = 2) {
     P[k].vc = curv > 1e-4 ? Math.sqrt(1 / curv) : 999;
   }
   return { P, L, step: st, n };
+}
+
+// distance d'un point à la trajectoire de la course (pour ne pas laisser d'arbre au bord du circuit)
+let cache = null;
+export function raceRouteDist(x, z) {
+  if (!cache) cache = buildRacePath(8).P;
+  let d = Infinity;
+  for (const p of cache) {
+    const dd = (p.x - x) ** 2 + (p.z - z) ** 2;
+    if (dd < d) d = dd;
+  }
+  return Math.sqrt(d);
 }
