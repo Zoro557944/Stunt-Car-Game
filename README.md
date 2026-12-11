@@ -23,8 +23,9 @@ La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans
 ## 🔄 Mises à jour
 
 À chaque `npm run build`, le jeu reçoit un nouveau numéro de version (`version.json`). Les joueurs qui ont
-encore l'ancienne version ouverte voient un message « Nouvelle version disponible » (le jeu se met en pause,
-leur partie est sauvegardée) avec un bouton pour relancer la page.
+encore l'ancienne version ouverte voient un écran plein « Nouvelle version disponible » (vérifié toutes les
+30 s et au retour sur l'onglet) : leur partie est sauvegardée, le jeu est arrêté et bloqué, et le seul choix
+est le bouton « Relancer la page ».
 
 ## 🌐 Mettre le jeu en ligne sur Netlify
 
@@ -83,7 +84,7 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
   si c'est le **toit** (ou la voiture sur le côté) qui touche : **CRASH**, rien n'est encaissé.
 - **108 quêtes** : distance, vitesse, sauts (durée, longueur, hauteur, nombre), atterrissages parfaits, toits, drift,
   argent gagné, garage, étoiles, nitro, exploration des zones, marques, défis par zone (sans quêtes de figures).
-- **10 quêtes du jour** (renouvelées à minuit), **10 000 $ chacune**, et **25 000 $ de bonus** quand les 10 sont faites.
+- **10 quêtes du jour** (renouvelées à minuit), **6 000 $ chacune**, et **25 000 $ de bonus** quand les 10 sont faites.
 - **20 supercars en vrais modèles 3D** (carrosserie, jantes et **habitacle réels**), avec des **noms modifiés** :
   Pfalzer Kayman S (gratuite) · Chevalier Corsa C8 Cabriolet · Audax R-8 V10 · Maserotti GranTurismo MC ·
   Nisaru GT-X R35 Aimgain · Ashton Marlin Vanguard Roadster · Ferrano F-50 · Ferrano 4.5 Italia · Pfalzer 9X1 Turbo S ·

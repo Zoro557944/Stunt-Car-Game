@@ -47,6 +47,8 @@ export class UI {
     document.querySelectorAll('[data-open]').forEach((b) =>
       b.addEventListener('click', () => this.openMenu(b.dataset.open)),
     );
+    // un appui sur la minicarte ouvre la grande carte
+    this.el.mini.addEventListener('click', () => this.openMenu('map'));
   }
 
   // ---------- Minicarte ----------

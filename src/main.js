@@ -210,14 +210,28 @@ class Game {
       }
     };
     check();
-    setInterval(check, 60000);
+    setInterval(check, 30000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) check();
     });
-    document.getElementById('update-reload').addEventListener('click', () => {
-      writeSave(this.save);
-      location.reload();
-    });
+    window.addEventListener('focus', check);
+    window.addEventListener('pageshow', check); // page restaurée par Safari (retour arrière / onglet)
+    // ancienne version : plus aucune touche du clavier n'agit sur le jeu
+    const block = (e) => {
+      if (!this.outdated) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (e.type === 'keydown' && e.key === 'Enter') this.reloadNew();
+    };
+    window.addEventListener('keydown', block, true);
+    window.addEventListener('keyup', block, true);
+    document.getElementById('update-reload').addEventListener('click', () => this.reloadNew());
+  }
+
+  // relance en forçant le navigateur à reprendre la page à jour (pas de copie en cache)
+  reloadNew() {
+    writeSave(this.save);
+    location.replace(location.pathname + '?v=' + Date.now() + location.hash);
   }
 
   showOutdated() {
@@ -229,7 +243,16 @@ class Game {
     } catch (e) {
       /* son indisponible */
     }
+    try {
+      this.ui.closeMenu();
+    } catch (e) {
+      /* menu déjà fermé */
+    }
+    this.paused = true;
+    this.input && this.input.reset && this.input.reset();
+    document.documentElement.classList.add('outdated');
     document.getElementById('update').classList.add('show');
+    this.renderer.setAnimationLoop(null); // jeu arrêté : plus rien ne tourne
   }
 
   // ---------------- Ciel & lumières ----------------
