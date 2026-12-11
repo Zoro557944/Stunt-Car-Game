@@ -211,27 +211,44 @@ export class Race {
     rim.position.set(R.x, 0.15, R.z);
     g.add(rim);
     const lbl = document.createElement('canvas');
-    lbl.width = 256;
-    lbl.height = 128;
+    lbl.width = 512;
+    lbl.height = 256;
     const lc = lbl.getContext('2d');
     lc.fillStyle = '#ffd400';
-    lc.fillRect(0, 0, 256, 128);
+    lc.fillRect(0, 0, 512, 256);
     lc.fillStyle = '#111';
-    lc.fillRect(8, 8, 240, 112);
+    lc.fillRect(14, 14, 484, 228);
     lc.fillStyle = '#ffd400';
     lc.textAlign = 'center';
-    lc.font = '900 44px sans-serif';
-    lc.fillText('🏁', 128, 54);
-    lc.font = 'italic 900 38px sans-serif';
-    lc.fillText('COURSE', 128, 104);
+    lc.textBaseline = 'middle';
+    lc.font = '900 78px sans-serif';
+    lc.fillText('🏁', 256, 76);
+    lc.font = 'italic 900 104px sans-serif';
+    lc.fillText('COURSE', 256, 178);
     const lt = new THREE.CanvasTexture(lbl);
     lt.colorSpace = THREE.SRGBColorSpace;
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.9), new THREE.MeshBasicMaterial({ map: lt, side: THREE.DoubleSide }));
-    board.position.set(R.x + R.r + 0.6, 2.1, R.z);
-    g.add(board); // face au sud : vue par le joueur qui arrive
-    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.7, 0.12), new THREE.MeshStandardMaterial({ color: '#555' }));
-    stick.position.set(R.x + R.r + 0.6, 0.85, R.z);
-    g.add(stick);
+    // grande pancarte lisible dans les deux sens de la rue (une face vers le sud, une vers le nord)
+    const bw = 8;
+    const bh = 4;
+    const by = 6;
+    const bx = R.x + 2.5;
+    const bz = R.z - 5; // juste après le rond (les poteaux ne sont pas dans le rond)
+    const bmat = new THREE.MeshBasicMaterial({ map: lt });
+    for (const rot of [0, Math.PI]) {
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), bmat);
+      face.position.set(bx, by, bz + (rot ? -0.08 : 0.08));
+      face.rotation.y = rot;
+      g.add(face);
+    }
+    const back = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.2, bh + 0.2, 0.12), new THREE.MeshStandardMaterial({ color: '#222' }));
+    back.position.set(bx, by, bz);
+    g.add(back);
+    const pole = new THREE.MeshStandardMaterial({ color: '#555' });
+    for (const dx of [-bw / 2 + 0.4, bw / 2 - 0.4]) {
+      const stick = new THREE.Mesh(new THREE.BoxGeometry(0.22, by - bh / 2, 0.22), pole);
+      stick.position.set(bx + dx, (by - bh / 2) / 2, bz);
+      g.add(stick);
+    }
     // panneaux à chevrons à l'extérieur des virages
     const cc = document.createElement('canvas');
     cc.width = 256;
