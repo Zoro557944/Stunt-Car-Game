@@ -16,11 +16,37 @@ const VERSION = 2;
 // réglages (qualité, son, caméra) sont gardés. Les anciens codes de sauvegarde ne sont plus acceptés.
 export const RESET_ID = 2;
 const RESET_MONEY = 100000;
+// codes de sauvegarde déjà chargés sur cet appareil (gardé à part : survit à « Effacer la sauvegarde »)
+const USED = 'stuntcar_used_codes';
+
+function newId() {
+  const a = new Uint32Array(3);
+  (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => (a[i] = (Math.random() * 2 ** 32) >>> 0));
+  return [...a].map((x) => x.toString(36)).join('');
+}
+function readUsed() {
+  try {
+    const d = JSON.parse(localStorage.getItem(USED) || '[]');
+    return Array.isArray(d) ? d.filter((x) => typeof x === 'string') : [];
+  } catch (e) {
+    return [];
+  }
+}
+function addUsed(ids) {
+  const all = [...new Set([...readUsed(), ...ids.filter(Boolean)])].slice(-500);
+  try {
+    localStorage.setItem(USED, JSON.stringify(all));
+  } catch (e) {
+    /* stockage plein */
+  }
+  return all;
+}
 
 export function defaultSave() {
   return {
     v: VERSION,
     reset: RESET_ID,
+    usedCodes: [], // codes déjà chargés (un code ne sert qu'une fois)
     savedAt: 0,
     money: 2000,
     owned: ['cayman'],
@@ -55,6 +81,7 @@ export function normalizeSave(data) {
   if (!s.owned.includes('cayman')) s.owned.unshift('cayman');
   if (!s.owned.includes(s.current)) s.current = s.owned[0];
   s.savedAt = Number(data.savedAt) || 0;
+  s.usedCodes = Array.isArray(data.usedCodes) ? data.usedCodes.filter((x) => typeof x === 'string').slice(-500) : [];
   return s;
 }
 
@@ -132,6 +159,7 @@ export async function loadSave() {
   }
   copies.sort((a, b) => (Number(b.savedAt) || 0) - (Number(a.savedAt) || 0));
   const s = normalizeSave(copies[0]);
+  for (const d of copies) if (Array.isArray(d.usedCodes)) s.usedCodes = [...new Set([...s.usedCodes, ...d.usedCodes])];
   // stockage « persistant » : le navigateur évite d'effacer la partie pour faire de la place
   try {
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -186,23 +214,61 @@ export function resetSave() {
 }
 
 // ---- Code de sauvegarde (copier / coller entre appareils)
-export function exportCode(save) {
-  const json = JSON.stringify({ ...save, savedAt: Date.now() });
-  const bytes = new TextEncoder().encode(json);
+// Chaque code est à USAGE UNIQUE : une fois chargé, il est refusé (on ne peut pas recharger sans cesse la même
+// partie). Le code est signé : modifié à la main (argent, voitures…), il est refusé.
+const SALT = 'sCg2|stunt-car|9f3a71c2e8';
+function sign(str) {
+  // deux hachages 32 bits (FNV-1a et murmur) mélangés au sel
+  let h1 = 0x811c9dc5, h2 = 0x9747b28c;
+  const t = SALT + str + SALT;
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619);
+    h2 = Math.imul(h2 ^ c, 0x5bd1e995);
+    h2 ^= h2 >>> 13;
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 15), 0x2c1b3c6d) >>> 0;
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 0x297a2d39) >>> 0;
+  return h1.toString(36) + h2.toString(36);
+}
+function b64(str) {
   let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return 'SCG1-' + btoa(bin);
+  for (const b of new TextEncoder().encode(str)) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+function unb64(str) {
+  const bin = atob(str);
+  return new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
 }
 
-export function importCode(code) {
+export function exportCode(save) {
+  const data = { ...save, savedAt: Date.now(), cid: newId() };
+  const body = b64(JSON.stringify(data));
+  return 'SCG2-' + body + '.' + sign(body);
+}
+
+// le joueur a confirmé le chargement : le code ne marchera plus jamais sur cet appareil
+export function useCode(save) {
+  if (save && save.codeId) addUsed([save.codeId]);
+}
+
+// Vérifie un code (signature, usage unique) et renvoie la partie à charger
+export function importCode(code, current) {
   const c = String(code || '').trim().replace(/\s+/g, '');
-  if (!c.startsWith('SCG1-')) throw new Error('Code invalide');
-  const bin = atob(c.slice(5));
-  const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
-  const data = JSON.parse(new TextDecoder().decode(bytes));
-  if (!data || typeof data !== 'object' || !('money' in data)) throw new Error('Code invalide');
-  if (data.reset !== RESET_ID) throw new Error('Code d\'avant la remise à zéro : plus valable');
+  if (c.startsWith('SCG1-')) throw new Error('Ancien code : plus valable');
+  if (!c.startsWith('SCG2-')) throw new Error('Code invalide');
+  const dot = c.lastIndexOf('.');
+  const body = c.slice(5, dot);
+  if (dot < 6 || sign(body) !== c.slice(dot + 1)) throw new Error('Code invalide ou modifié');
+  const data = JSON.parse(unb64(body));
+  if (!data || typeof data !== 'object' || !('money' in data) || typeof data.cid !== 'string') throw new Error('Code invalide');
+  if (data.reset !== RESET_ID) throw new Error("Code d'avant la remise à zéro : plus valable");
+  const used = new Set([...readUsed(), ...((current && current.usedCodes) || [])]);
+  if (used.has(data.cid) || (data.usedCodes || []).includes(data.cid)) throw new Error('Ce code a déjà été utilisé (usage unique)');
   const s = normalizeSave(data);
+  delete s.cid;
+  Object.defineProperty(s, 'codeId', { value: data.cid }); // consommé par useCode() une fois confirmé
+  s.usedCodes = [...new Set([...s.usedCodes, ...used, data.cid])].slice(-500);
   s.savedAt = Date.now();
   return s;
 }

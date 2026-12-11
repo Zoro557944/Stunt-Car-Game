@@ -1,7 +1,7 @@
 // Interface : HUD, compteur, minicarte, menus (garage, quêtes, carte, options).
 import { CARS, PAINTS, CREDITS } from './cars.js';
 import { DAILY_BONUS } from './quests.js';
-import { exportCode, importCode } from './save.js';
+import { exportCode, importCode, useCode } from './save.js';
 import thumbsJpg from '../assets/car_thumbs.jpg';
 
 // planche de vignettes (5 colonnes x 4 lignes, dans l'ordre de CARS)
@@ -547,10 +547,11 @@ export class UI {
         <button class="btn danger" id="opt-reset">Effacer la sauvegarde</button>
       </div>
       <h3>Sauvegarde</h3>
-      <p class="muted">Ta partie (argent, voitures, quêtes) est sauvegardée automatiquement dans ce navigateur, en 3 copies, toutes les 3 secondes et à la fermeture. Elle est conservée quand le jeu est mis à jour. Pour la transférer sur un autre appareil ou la mettre à l'abri, copie ton code de sauvegarde.</p>
+      <p class="muted">Ta partie (argent, voitures, quêtes) est sauvegardée automatiquement dans ce navigateur, en 3 copies, toutes les 3 secondes et à la fermeture. Elle est conservée quand le jeu est mis à jour. Pour la transférer sur un autre appareil, copie ton code de sauvegarde.</p>
+      <p class="muted">⚠️ <b>Chaque code est à usage unique</b> : une fois chargé, il ne marche plus. Pour charger ta partie une autre fois, il faudra copier un nouveau code.</p>
       <div class="opts">
         <button class="btn" id="save-copy">Copier mon code de sauvegarde</button>
-        <input id="save-code" placeholder="Colle ici un code de sauvegarde (SCG1-…)" style="flex:1;min-width:220px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font-size:16px">
+        <input id="save-code" placeholder="Colle ici un code de sauvegarde (SCG2-…)" style="flex:1;min-width:220px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font-size:16px">
         <button class="btn ghost" id="save-load">Charger ce code</button>
         <span id="save-msg" class="muted"></span>
       </div>
@@ -597,12 +598,13 @@ export class UI {
     });
     root.querySelector('#save-load').addEventListener('click', () => {
       try {
-        const s = importCode(root.querySelector('#save-code').value);
-        if (!confirm(`Charger cette partie (${fmt(s.money)} $, ${s.owned.length} voiture(s)) ? La partie actuelle sera remplacée.`)) return;
+        const s = importCode(root.querySelector('#save-code').value, g.save);
+        if (!confirm(`Charger cette partie (${fmt(s.money)} $, ${s.owned.length} voiture(s)) ? Ta partie actuelle sera remplacée. Ce code est à usage unique : il ne marchera plus ensuite.`)) return;
+        useCode(s);
         g.loadFromCode(s);
         msg.textContent = '✔ Partie chargée, redémarrage…';
       } catch (e) {
-        msg.textContent = /remise à zéro/.test(e && e.message) ? '✖ ' + e.message + '.' : '✖ Code invalide.';
+        msg.textContent = '✖ ' + ((e && e.message && !/JSON|atob|decode|character/i.test(e.message) && e.message) || 'Code invalide') + '.';
       }
     });
     root.querySelector('#opt-reset').addEventListener('click', () => {
