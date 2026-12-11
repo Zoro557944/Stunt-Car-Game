@@ -176,9 +176,9 @@ export class QuestManager {
 
   // temps restant avant les nouvelles quêtes (minuit, heure locale)
   dailyTimeLeft() {
-    const now = new Date();
-    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    return next - now;
+    const n = now();
+    const next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
+    return next - n;
   }
 
   checkDaily() {
@@ -261,7 +261,18 @@ export const DAILY_BONUS = 25000;
 
 const getStat = (s, path) => path.split('.').reduce((o, k) => (o ? o[k] : 0), s) || 0;
 
-export function todayKey(d = new Date()) {
+// Heure du serveur (en-tête Date du site) : changer l'heure du téléphone ne donne pas de nouvelles quêtes du jour.
+let timeOffset = 0;
+let timeKnown = !/^https?:$/.test(typeof location !== 'undefined' ? location.protocol : 'file:'); // fichier local : heure de l'appareil
+export function setServerTime(ms) {
+  if (Number.isFinite(ms)) timeOffset = ms - Date.now();
+  timeKnown = true;
+}
+export function now() {
+  return new Date(Date.now() + timeOffset);
+}
+
+export function todayKey(d = now()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -286,6 +297,12 @@ function dailyQuest(id) {
 // Crée / renouvelle les quêtes du jour dans la sauvegarde ; renvoie true si un nouveau jour commence
 export function ensureDaily(save, date = todayKey()) {
   const d = save.daily;
+  // pas de nouvelles quêtes tant que l'heure du serveur n'est pas connue, ni si la date recule
+  const valid = d && Array.isArray(d.ids) && d.ids.length === DAILY_COUNT && d.ids.every(dailyQuest);
+  if (valid && (!timeKnown || String(d.date) > date)) {
+    d.max = d.max || {};
+    return false;
+  }
   if (d && d.date === date && Array.isArray(d.ids) && d.ids.length === DAILY_COUNT && d.ids.every(dailyQuest)) {
     d.max = d.max || {};
     return false;

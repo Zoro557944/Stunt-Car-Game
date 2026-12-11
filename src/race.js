@@ -1,0 +1,564 @@
+// Course dans la ville : 2 tours du boulevard qui fait le tour de la ville, contre 3 pilotes.
+// Départ : entrer dans la zone jaune (rue est, x = 270, ou « Course 🏁 » dans la carte), choisir la
+// difficulté, puis compte à rebours 5 -> 0 avec 5 feux rouges qui passent au vert au départ.
+// Gains selon la place : 1er 5 000 $, 2e 3 000 $, 3e 2 000 $ (facile -15 %, normal, difficile +15 %).
+// Les adversaires ne dépassent jamais la vitesse max de la voiture du joueur. Ce sont des voitures
+// « fantômes » : elles ne bloquent pas et ne poussent pas le joueur.
+import * as THREE from 'three';
+import { carById } from './cars.js';
+import { buildCarVisual } from './carmodel.js';
+import { loadRealModel } from './realcar.js';
+
+export const RACE_LAPS = 2;
+export const RACE_PRIZES = [5000, 3000, 2000];
+// difficulté : gains et niveau des adversaires (vitesse max, accélération, vitesse en virage, rattrapage)
+export const RACE_LEVELS = {
+  easy: { name: 'Facile', gain: 0.85, top: 0.9, acc: 0.8, lat: 0.82, band: 0.6 },
+  normal: { name: 'Normal', gain: 1, top: 0.97, acc: 1, lat: 1, band: 1 },
+  hard: { name: 'Difficile', gain: 1.15, top: 1, acc: 1.1, lat: 1.08, band: 1.3 },
+};
+export const racePrize = (place, lv) => Math.round(((RACE_PRIZES[place] || 0) * RACE_LEVELS[lv].gain) / 10) * 10;
+const START = { x: 270, z: 200 }; // ligne de départ / d'arrivée (rue est, vers le nord)
+const CORNERS = [
+  [270, -270],
+  [-270, -270],
+  [-270, 270],
+  [270, 270],
+];
+const RC = 26; // rayon des virages (m)
+const STEP = 2; // un point tous les 2 m
+const PLAYER_SLOT = { s: -14, lane: 3.2 };
+export const RACE_SPAWN = { id: 'race', name: 'Course 🏁', x: START.x + PLAYER_SLOT.lane, z: START.z - PLAYER_SLOT.s, yaw: 0 };
+const BOTS = [
+  { name: 'Léo', car: 'r8', color: null, s: -4, lane: -3.2, k: 0.95 },
+  { name: 'Sacha', car: 'huracan', color: '#1d6bff', s: -4, lane: 3.2, k: 0.975 },
+  { name: 'Nina', car: 'f488', color: '#c40018', s: -14, lane: -3.2, k: 1 },
+];
+const ORD = ['1er', '2e', '3e', '4e'];
+
+// trajectoire : ligne droite -> virage arrondi -> ... -> retour à la ligne de départ
+function buildPath() {
+  const raw = [];
+  const push = (x, z) => raw.push([x, z]);
+  let px = START.x;
+  let pz = START.z;
+  push(px, pz);
+  const pts = [...CORNERS, [START.x, START.z]];
+  for (let i = 0; i < CORNERS.length; i++) {
+    const [cx, cz] = CORNERS[i];
+    const [nx, nz] = pts[i + 1];
+    const d1 = Math.hypot(cx - px, cz - pz);
+    const d2 = Math.hypot(nx - cx, nz - cz);
+    const ax = cx + ((px - cx) / d1) * RC;
+    const az = cz + ((pz - cz) / d1) * RC;
+    const bx = cx + ((nx - cx) / d2) * RC;
+    const bz = cz + ((nz - cz) / d2) * RC;
+    push(ax, az);
+    for (let t = 0.05; t < 1; t += 0.05) {
+      const u = 1 - t;
+      push(u * u * ax + 2 * u * t * cx + t * t * bx, u * u * az + 2 * u * t * cz + t * t * bz);
+    }
+    push(bx, bz);
+    px = cx;
+    pz = cz;
+  }
+  push(START.x, START.z);
+  // rééchantillonnage régulier
+  const seg = [];
+  let L = 0;
+  for (let i = 1; i < raw.length; i++) {
+    const l = Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]);
+    seg.push(l);
+    L += l;
+  }
+  const n = Math.round(L / STEP);
+  const step = L / n;
+  const P = [];
+  let si = 0;
+  let acc = 0;
+  for (let k = 0; k < n; k++) {
+    const want = k * step;
+    while (si < seg.length - 1 && acc + seg[si] < want) acc += seg[si++];
+    const t = seg[si] > 0 ? (want - acc) / seg[si] : 0;
+    const a = raw[si];
+    const b = raw[si + 1];
+    P.push({ x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t });
+  }
+  for (let k = 0; k < n; k++) {
+    const a = P[(k - 1 + n) % n];
+    const b = P[(k + 1) % n];
+    const tx = b.x - a.x;
+    const tz = b.z - a.z;
+    const l = Math.hypot(tx, tz) || 1;
+    P[k].tx = tx / l;
+    P[k].tz = tz / l;
+  }
+  // vitesse max en virage (sans les adversaires, adhérence de base)
+  for (let k = 0; k < n; k++) {
+    const a = P[(k - 2 + n) % n];
+    const b = P[(k + 2) % n];
+    const ang = Math.abs(Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz));
+    const curv = ang / (4 * step);
+    P[k].vc = curv > 1e-4 ? Math.sqrt(1 / curv) : 999; // multiplié par sqrt(adhérence latérale)
+  }
+  return { P, L, step, n };
+}
+
+function ord(i) {
+  return ORD[i] || i + 1 + 'e';
+}
+
+export class Race {
+  constructor(game) {
+    this.game = game;
+    this.path = buildPath();
+    this.state = 'idle'; // idle | count | run | done
+    this.block = false; // il faut quitter la grille avant de relancer une course
+    this.still = 0;
+    this.bots = [];
+    this.hud = document.getElementById('race');
+    this.lights = document.getElementById('race-lights');
+    this.pick = document.getElementById('race-pick');
+    this.buildPicker();
+    this.buildScenery();
+  }
+
+  at(s) {
+    const { P, L, step, n } = this.path;
+    const ss = ((s % L) + L) % L;
+    const f = ss / step;
+    const i = Math.floor(f) % n;
+    const j = (i + 1) % n;
+    const t = f - Math.floor(f);
+    const a = P[i];
+    const b = P[j];
+    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx + (b.tx - a.tx) * t, tz: a.tz + (b.tz - a.tz) * t, i };
+  }
+
+  slot(s, lane) {
+    const p = this.at(s);
+    // côté droit de la trajectoire (sens de la course) : normale (-tz, tx)
+    return { x: p.x - p.tz * lane, z: p.z + p.tx * lane, yaw: Math.atan2(-p.tx, -p.tz) };
+  }
+
+  // portique de départ, ligne à damier, case du joueur et panneaux de virage (décor sans collision)
+  buildScenery() {
+    const scene = this.game.scene;
+    const g = new THREE.Group();
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 32;
+    const c = cv.getContext('2d');
+    for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) {
+      c.fillStyle = (i + j) % 2 ? '#111' : '#fff';
+      c.fillRect(i * 8, j * 8, 8, 8);
+    }
+    const chk = new THREE.CanvasTexture(cv);
+    chk.colorSpace = THREE.SRGBColorSpace;
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.8), new THREE.MeshStandardMaterial({ map: chk, roughness: 0.8 }));
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(START.x, 0.1, START.z);
+    g.add(line);
+    // portique
+    const post = new THREE.MeshStandardMaterial({ color: '#d02020', roughness: 0.5 });
+    for (const sx of [-8.5, 8.5]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.6, 7.5, 0.6), post);
+      m.position.set(START.x + sx, 3.75, START.z);
+      g.add(m);
+    }
+    const bc = document.createElement('canvas');
+    bc.width = 512;
+    bc.height = 96;
+    const b = bc.getContext('2d');
+    b.fillStyle = '#d02020';
+    b.fillRect(0, 0, 512, 96);
+    for (let i = 0; i < 64; i++) {
+      b.fillStyle = i % 2 ? '#111' : '#fff';
+      b.fillRect(i * 8, 0, 8, 10);
+      b.fillStyle = i % 2 ? '#fff' : '#111';
+      b.fillRect(i * 8, 86, 8, 10);
+    }
+    b.fillStyle = '#fff';
+    b.font = 'italic 900 58px sans-serif';
+    b.textAlign = 'center';
+    b.textBaseline = 'middle';
+    b.fillText('🏁 COURSE 🏁', 256, 50);
+    const btex = new THREE.CanvasTexture(bc);
+    btex.colorSpace = THREE.SRGBColorSpace;
+    const banner = new THREE.Mesh(new THREE.BoxGeometry(17.6, 2.2, 0.4), [post, post, post, post, new THREE.MeshStandardMaterial({ map: btex }), new THREE.MeshStandardMaterial({ map: btex })]);
+    banner.position.set(START.x, 7.2, START.z);
+    g.add(banner);
+    // case de départ du joueur (jaune, lumineuse)
+    const sp = this.slot(PLAYER_SLOT.s, PLAYER_SLOT.lane);
+    this.pad = sp;
+    // zone jaune : on entre dedans pour lancer une course (6 x 10 m, juste derrière la case de départ)
+    this.zone = { x: sp.x, z: sp.z + 8, hw: 3.2, hd: 5 };
+    const padMat = new THREE.MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.45, depthWrite: false });
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(this.zone.hw * 2, this.zone.hd * 2), padMat);
+    pad.rotation.x = -Math.PI / 2;
+    pad.position.set(this.zone.x, 0.12, this.zone.z);
+    g.add(pad);
+    this.padMesh = pad;
+    const lbl = document.createElement('canvas');
+    lbl.width = 256;
+    lbl.height = 128;
+    const lc = lbl.getContext('2d');
+    lc.fillStyle = '#ffd400';
+    lc.font = '900 54px sans-serif';
+    lc.textAlign = 'center';
+    lc.fillText('🏁', 128, 52);
+    lc.font = 'italic 900 40px sans-serif';
+    lc.fillText('COURSE', 128, 108);
+    const lt = new THREE.CanvasTexture(lbl);
+    lt.colorSpace = THREE.SRGBColorSpace;
+    const word = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.2), new THREE.MeshBasicMaterial({ map: lt, transparent: true, depthWrite: false }));
+    word.rotation.x = -Math.PI / 2;
+    word.position.set(this.zone.x, 0.13, this.zone.z);
+    g.add(word);
+    // panneaux à chevrons à l'extérieur des virages
+    const cc = document.createElement('canvas');
+    cc.width = 256;
+    cc.height = 64;
+    const k = cc.getContext('2d');
+    k.fillStyle = '#d02020';
+    k.fillRect(0, 0, 256, 64);
+    k.fillStyle = '#fff';
+    for (let i = 0; i < 4; i++) {
+      const x = 30 + i * 60;
+      k.beginPath();
+      k.moveTo(x, 8);
+      k.lineTo(x + 28, 32);
+      k.lineTo(x, 56);
+      k.lineTo(x + 14, 56);
+      k.lineTo(x + 42, 32);
+      k.lineTo(x + 14, 8);
+      k.fill();
+    }
+    const ctex = new THREE.CanvasTexture(cc);
+    ctex.colorSpace = THREE.SRGBColorSpace;
+    const cmat = new THREE.MeshStandardMaterial({ map: ctex, side: THREE.DoubleSide });
+    const pmat = new THREE.MeshStandardMaterial({ color: '#444' });
+    const pts = [[START.x, START.z], ...CORNERS];
+    for (let i = 0; i < CORNERS.length; i++) {
+      const [cx, cz] = CORNERS[i];
+      const [px, pz] = pts[i];
+      const [nx, nz] = i < CORNERS.length - 1 ? CORNERS[i + 1] : [START.x, START.z];
+      const ix = Math.sign(cx - px);
+      const iz = Math.sign(cz - pz);
+      // panneau en face de la voiture qui arrive, au-delà du virage (côté extérieur), flèches vers la sortie
+      const sx = cx + ix * 11;
+      const sz = cz + iz * 11;
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), cmat);
+      sign.position.set(sx, 2.4, sz);
+      sign.lookAt(px, 2.4, pz);
+      const ox = Math.sign(nx - cx);
+      const oz = Math.sign(nz - cz);
+      // la flèche dessinée pointe vers +x local : on retourne le panneau si la sortie est à gauche
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(sign.quaternion);
+      if (right.x * ox + right.z * oz < 0) sign.scale.x = -1;
+      g.add(sign);
+      for (const d of [-3.5, 3.5]) {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.4, 0.2), pmat);
+        p.position.copy(sign.position).addScaledVector(right, d);
+        p.position.y = 1.2;
+        g.add(p);
+      }
+    }
+    scene.add(g);
+  }
+
+  // charge les voitures des adversaires (une fois, quand on approche de la grille)
+  preload() {
+    if (this.loading) return this.loading;
+    this.loading = Promise.all(
+      BOTS.map(async (b) => {
+        const def = carById(b.car);
+        const template = await loadRealModel(b.car);
+        const visual = buildCarVisual(def, b.color, { assets: this.game.assets, template });
+        const group = new THREE.Group();
+        visual.root.position.y = 0;
+        group.add(visual.root);
+        group.visible = false;
+        this.game.scene.add(group);
+        return { ...b, def, group, visual };
+      }),
+    ).then((list) => (this.models = list));
+    this.loading.catch(() => (this.loading = null));
+    return this.loading;
+  }
+
+  // zone jaune de départ (sur la file de droite, avant la grille)
+  inZone(p) {
+    const z = this.zone;
+    const dx = p.x - z.x;
+    const dz = p.z - z.z;
+    return Math.abs(dx) < z.hw && Math.abs(dz) < z.hd;
+  }
+
+  // progression du joueur sur le circuit (cherchée près de la dernière position connue)
+  playerProgress(p) {
+    const { L, step } = this.path;
+    let best = this.ps;
+    let bd = Infinity;
+    for (let d = -24; d <= 70; d += step) {
+      const s = this.ps + d;
+      const q = this.at(s);
+      const dd = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
+      if (dd < bd) {
+        bd = dd;
+        best = s;
+      }
+    }
+    this.off = Math.sqrt(bd);
+    if (this.off < 40) this.ps = best;
+    return this.ps / L;
+  }
+
+  // fenêtre de choix de la difficulté (boutons tactiles)
+  buildPicker() {
+    if (!this.pick) return;
+    const fmt = (n) => n.toLocaleString('fr-FR');
+    this.pick.innerHTML = `<div class="box"><h2>🏁 Course</h2><p>${RACE_LAPS} tours de la ville contre 3 pilotes</p>
+      <div class="lv">${Object.entries(RACE_LEVELS)
+        .map(([id, L]) => `<button class="btn lv-${id}" data-lv="${id}"><b>${L.name}</b><span>${L.gain === 1 ? 'gains normaux' : (L.gain > 1 ? '+' : '') + Math.round((L.gain - 1) * 100) + ' % de gains'}</span><span>1er ${fmt(racePrize(0, id))} $ · 2e ${fmt(racePrize(1, id))} $ · 3e ${fmt(racePrize(2, id))} $</span></button>`)
+        .join('')}</div>
+      <button class="btn ghost" data-lv="">Annuler</button></div>`;
+    this.pick.querySelectorAll('[data-lv]').forEach((b) =>
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.choose(b.dataset.lv);
+      }),
+    );
+  }
+
+  open() {
+    this.state = 'pick';
+    const c = this.game.car;
+    const sp = this.pad;
+    c.place(sp.x, c.body.position.y, sp.z, sp.yaw);
+    this.game.resetStuntState();
+    this.preload();
+    if (this.pick) this.pick.classList.add('show');
+    this.showHud('');
+  }
+
+  choose(lv) {
+    if (this.pick) this.pick.classList.remove('show');
+    if (this.state !== 'pick') return;
+    if (!lv || !RACE_LEVELS[lv]) {
+      this.state = 'idle';
+      this.block = true;
+      return;
+    }
+    this.level = lv;
+    this.begin();
+  }
+
+  async begin() {
+    const G = this.game;
+    this.state = 'count';
+    this.count = 5.999;
+    this.lastCount = 7;
+    try {
+      await this.preload();
+    } catch (e) {
+      this.state = 'idle';
+      this.block = true;
+      G.ui.toast('Course indisponible', 'Impossible de charger les adversaires', 'bad');
+      return;
+    }
+    if (this.state !== 'count') return;
+    const c = G.car;
+    const sp = this.pad;
+    c.place(sp.x, c.body.position.y, sp.z, sp.yaw);
+    this.rideY = 0.07; // hauteur de la route
+    this.ps = PLAYER_SLOT.s;
+    this.finished = [];
+    this.t = 0;
+    // jamais plus rapides que la voiture du joueur (vitesse max de sa voiture)
+    const top = c.def.top / 3.6;
+    const pw = c.def.hp / c.def.mass;
+    const LV = RACE_LEVELS[this.level];
+    this.carId = c.def.id;
+    this.bots = this.models.map((m) => ({
+      ...m,
+      s: m.s,
+      v: 0,
+      vmax: Math.min(top, top * LV.top * m.k),
+      acc: (3 + pw * 12) * LV.acc * m.k,
+      lat: 8.5 * c.def.grip * LV.lat * m.k,
+      band: LV.band,
+      lane: m.lane,
+      done: false,
+    }));
+    for (const b of this.bots) b.group.visible = true;
+    this.placeBots();
+  }
+
+  placeBots() {
+    for (const b of this.bots) {
+      const sl = this.slot(b.s, b.lane);
+      b.group.position.set(sl.x, this.rideY, sl.z);
+      b.group.rotation.set(0, sl.yaw, 0);
+    }
+  }
+
+  // vitesse visée à l'abscisse s : freinage anticipé avant les virages
+  target(b, s) {
+    const { step } = this.path;
+    let v = b.vmax;
+    const brake = 8;
+    for (let d = 0; d < 160; d += step * 2) {
+      const P = this.path.P[this.at(s + d).i];
+      const lim = P.vc * Math.sqrt(b.lat); // v = sqrt(a_lat * rayon)
+      const allowed = Math.sqrt(lim * lim + 2 * brake * d);
+      if (allowed < v) v = allowed;
+    }
+    return v;
+  }
+
+  cancel(msg) {
+    if (this.state === 'idle') return;
+    this.state = 'idle';
+    this.block = true;
+    if (this.pick) this.pick.classList.remove('show');
+    this.setLights(-1);
+    for (const b of this.bots) b.group.visible = false;
+    if (msg) this.game.ui.toast('🏁 Course annulée', msg, 'bad');
+    this.showHud('');
+  }
+
+  finish(place) {
+    const G = this.game;
+    this.state = 'idle';
+    this.block = true;
+    const prize = racePrize(place, this.level);
+    if (prize) G.earn(prize);
+    const st = G.save.stats;
+    st.races = (st.races || 0) + 1;
+    if (place === 0) st.raceWins = (st.raceWins || 0) + 1;
+    G.writeSaveNow();
+    G.ui.popup([place === 0 ? '🏆 VICTOIRE !' : `${ord(place)} / 4`, prize ? `+${prize.toLocaleString('fr-FR')} $` : 'Pas de gain cette fois'], place === 0 ? '#7dff8a' : prize ? '#ffd400' : '#ff8a8a');
+    setTimeout(() => {
+      if (this.state === 'idle') for (const b of this.bots) b.group.visible = false;
+    }, 4000);
+    this.showHud('');
+  }
+
+  // feux de départ : n rouges allumés (0..5), 'go' = tous verts, -1 = cachés
+  setLights(n) {
+    const L = this.lights;
+    if (!L) return;
+    if (n === -1) {
+      L.classList.remove('show');
+      return;
+    }
+    L.classList.add('show');
+    L.querySelectorAll('i').forEach((el, i) => {
+      el.className = n === 'go' ? 'g' : i < n ? 'r' : '';
+    });
+    const num = L.querySelector('b');
+    if (num) num.textContent = n === 'go' ? 'GO !' : String(6 - n); // 1 feu = 5 ... 5 feux = 1
+  }
+
+  showHud(html) {
+    if (!this.hud) return;
+    this.hud.innerHTML = html;
+    this.hud.style.display = html ? 'block' : 'none';
+  }
+
+  update(dt) {
+    const G = this.game;
+    const c = G.car;
+    const p = c.body.position;
+    const pad = this.pad;
+    const dPad = Math.hypot(p.x - pad.x, p.z - pad.z);
+    this.padMesh.material.opacity = 0.35 + 0.2 * Math.sin(G.time * 4);
+    if (this.state === 'idle') {
+      if (dPad < 220 && !this.loading) this.preload();
+      if (this.block && dPad > 14) this.block = false;
+      if (!this.block && this.inZone(p) && c.body.position.y < 3) this.open();
+      else if (!this.block && dPad < 60) this.showHud('🏁 <b>Course</b> : entre dans la zone jaune');
+      else this.showHud('');
+      return;
+    }
+    if (this.state === 'pick') {
+      // la voiture attend sur la grille pendant le choix
+      c.body.velocity.set(0, Math.min(0, c.body.velocity.y), 0);
+      c.body.angularVelocity.set(0, 0, 0);
+      return;
+    }
+    if (this.carId && c.def.id !== this.carId) return this.cancel('Voiture changée pendant la course');
+    const { L } = this.path;
+    const total = RACE_LAPS * L;
+    if (this.state === 'count') {
+      // la voiture reste sur la grille pendant le compte à rebours
+      c.body.velocity.set(0, Math.min(0, c.body.velocity.y), 0);
+      c.body.angularVelocity.set(0, 0, 0);
+      if (!this.bots.length) return;
+      this.count -= dt;
+      const n = Math.max(0, Math.floor(this.count)); // 5, 4, 3, 2, 1, 0
+      if (n !== this.lastCount) {
+        this.lastCount = n;
+        if (n > 0) this.setLights(6 - n); // 5 -> 1 feu rouge ... 1 -> 5 feux rouges
+      }
+      if (this.count <= 0) {
+        this.state = 'run';
+        this.setLights('go');
+        setTimeout(() => {
+          if (this.state !== 'count') this.setLights(-1);
+        }, 1500);
+      }
+      this.renderHud();
+      return;
+    }
+    // course en cours
+    this.t += dt;
+    this.playerProgress(p);
+    for (const b of this.bots) {
+      if (b.done) {
+        b.v = Math.max(0, b.v - 8 * dt);
+      } else {
+        // élastique : les adversaires attendent un peu le joueur en retard et accélèrent s'il est devant
+        const gap = b.s - this.ps;
+        const band = 1 - (Math.max(-450, Math.min(450, gap)) / 2200) * b.band;
+        const tv = Math.min(b.vmax, this.target(b, b.s) * band); // jamais au-delà de la vitesse max du joueur
+        b.v += Math.max(-14 * dt, Math.min(b.acc * dt, tv - b.v));
+      }
+      b.s += b.v * dt;
+      if (!b.done && b.s >= total) {
+        b.done = true;
+        this.finished.push(b.name);
+      }
+      const sl = this.slot(b.s, b.lane);
+      b.group.position.set(sl.x, this.rideY, sl.z);
+      b.group.rotation.set(0, sl.yaw, 0);
+    }
+    if (this.ps >= total) {
+      this.finish(this.finished.length);
+      return;
+    }
+    if (this.off > 150) {
+      this.farT = (this.farT || 0) + dt;
+      if (this.farT > 6) return this.cancel('Tu as quitté le circuit');
+    } else this.farT = 0;
+    if (this.finished.length === BOTS.length) {
+      this.lateT = (this.lateT || 0) + dt;
+      if (this.lateT > 40) return this.finish(BOTS.length);
+    } else this.lateT = 0;
+    this.renderHud();
+  }
+
+  position() {
+    let place = this.finished.length;
+    for (const b of this.bots) if (!b.done && b.s > this.ps) place++;
+    return place;
+  }
+
+  renderHud() {
+    const lap = Math.min(RACE_LAPS, Math.max(1, Math.floor(this.ps / this.path.L) + 1));
+    const place = this.position();
+    const warn = this.state === 'run' && this.off > 40 ? '<div class="rw">⚠️ Retourne sur le circuit</div>' : '';
+    this.showHud(`🏁 Tour <b>${lap}/${RACE_LAPS}</b> · <b>${ord(place)}</b> / 4${warn}`);
+  }
+}

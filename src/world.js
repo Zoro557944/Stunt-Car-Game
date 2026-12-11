@@ -33,6 +33,7 @@ export const SPAWNS = [
   { id: 'mega', name: 'Méga tremplin', x: 880, z: 200, yaw: 0 },
   { id: 'dirt', name: 'Champ de terre', x: -560, z: 0, yaw: DIRS.W },
   { id: 'hills', name: 'Collines', x: 0, z: 630, yaw: DIRS.S },
+  { id: 'race', name: 'Course 🏁', x: 273.2, z: 222, yaw: 0 }, // zone jaune de départ de la course (voir race.js)
 ];
 
 export function buildWorld(scene, world, groundMat, assets = {}) {
@@ -315,6 +316,8 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
       const opts = { w: 6, L: big ? 12 : 9, h: big ? 2.6 : 1.8, mat: big ? M.rampRed : M.ramp };
       const alongX = rnd() < 0.5;
       if ((si * 7 + k * 3) % 3 === 0) continue; // environ 1 sur 3 retiré
+      // boulevard du tour de la ville = circuit de la course : pas de tremplin (les tirages au sort restent les mêmes)
+      if (Math.abs(p) === 270) continue;
       if (alongX) kicker(mid, p + lane, (k + si) % 2 ? 'E' : 'W', opts);
       else kicker(p + lane, mid, (k + si) % 2 ? 'N' : 'S', opts);
     }

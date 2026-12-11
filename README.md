@@ -22,6 +22,9 @@ La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans
 
 ## 🔄 Mises à jour
 
+**Codes de sauvegarde** (Options) : le même code marche autant de fois qu'on veut ; il est signé (un code
+modifié à la main est refusé).
+
 **Remise à zéro générale** : augmenter `RESET_ID` dans `src/save.js` efface la progression de tous les
 joueurs (argent, voitures, quêtes, étoiles) à leur prochain lancement ; les réglages sont gardés et les
 anciens codes de sauvegarde sont refusés.
@@ -79,6 +82,15 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
 - **Autoroute géante** qui fait le tour de la carte : 2 × 2 voies, terre-plein central, glissières, sans tremplin, **virages arrondis** (rayon 400 m) pour garder sa vitesse.
 - **Montagnes** en relief à l'horizon (roche, herbe, neige), ciel physique, brume, herbe en 3D autour de la voiture, traces de pneus et fumée.
 - **30+ étoiles dorées** cachées (certaines sur les toits ou en plein vol).
+
+## 🏁 Course (ville)
+
+- Départ : la **zone jaune** marquée « COURSE » dans la rue est de la ville (ou **Course 🏁** dans la carte).
+- On choisit la difficulté, puis compte à rebours **5 → 0** avec 5 feux rouges qui passent au vert : GO !
+- **2 tours** du boulevard qui fait le tour de la ville, contre 3 pilotes (voitures « fantômes », sans collision).
+- Les adversaires ne dépassent **jamais la vitesse max de la voiture du joueur**.
+- Gains : **1er 5 000 $, 2e 3 000 $, 3e 2 000 $** — Facile −15 %, Normal, Difficile +15 %.
+- Course annulée si on se téléporte, change de voiture ou quitte le circuit.
 
 ## 💰 Argent & progression
 

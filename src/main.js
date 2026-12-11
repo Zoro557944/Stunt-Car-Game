@@ -8,7 +8,7 @@ import { loadAssets } from './assets.js';
 import { parseGLB, loadAllModels } from './carglb.js';
 import { loadRealModel, isModelLoaded } from './realcar.js';
 import { buildWorld, zoneAt, SPAWNS } from './world.js';
-import { QuestManager } from './quests.js';
+import { QuestManager, setServerTime } from './quests.js';
 import { loadSave, writeSave as writeSaveRaw, resetSave } from './save.js';
 import { Input } from './input.js';
 import { CarAudio } from './audio.js';
@@ -17,6 +17,7 @@ import { createSky, GrassField, skyEnvironment } from './scenery.js';
 import { Effects } from './effects.js';
 import { batchStatic, cullTrees, mergeStaticBodies } from './perf.js';
 import { BUILD_ID } from './version.js';
+import { Race } from './race.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -121,6 +122,7 @@ class Game {
     this.quests = new QuestManager(this.save, (q) => this.onQuestDone(q), (e) => this.onDaily(e));
     this.ui = new UI(this);
     this.ui.buildMapImage(w.map);
+    this.race = new Race(this); // course dans la ville
     this.input.bindTouch(document);
 
     // ---- Voiture
@@ -203,6 +205,11 @@ class Game {
       try {
         const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
         if (!r.ok) return;
+        const srv = Date.parse(r.headers.get('date') || '');
+        if (Number.isFinite(srv)) {
+          setServerTime(srv); // quêtes du jour à l'heure du serveur, pas à celle de l'appareil
+          if (this.quests) this.quests.checkDaily();
+        }
         const v = await r.json();
         if (v && v.build && v.build !== BUILD_ID) this.showOutdated();
       } catch (e) {
@@ -557,6 +564,8 @@ class Game {
   teleport(id) {
     const s = SPAWNS.find((x) => x.id === id);
     if (!s) return;
+    if (this.race && this.race.state !== 'idle') this.race.cancel('Téléportation');
+    if (this.race) this.race.block = false; // « Course » dans la carte : la course démarre sur la case
     this.car.place(s.x, 1.2, s.z, s.yaw);
     this.resetStuntState();
     this.snapCamera();
@@ -609,6 +618,10 @@ class Game {
     setTimeout(() => location.reload(), 300);
   }
 
+  writeSaveNow() {
+    writeSave(this.save);
+  }
+
   heading() {
     const { fwd } = this.car.axes();
     if (Math.abs(fwd.x) + Math.abs(fwd.z) < 0.2) return this.camHeading;
@@ -623,7 +636,7 @@ class Game {
 
   // ---------------- Argent / quêtes ----------------
   earn(amount) {
-    if (amount <= 0) return;
+    if (!(amount > 0) || !Number.isFinite(amount)) return; // jamais de NaN / Infinity dans l'argent
     this.save.money += amount;
     this.save.stats.moneyEarned += amount;
   }
@@ -751,7 +764,9 @@ class Game {
     this.quests.noteDaily('jumpDist', dist);
     this.quests.noteDaily('height', A.maxH);
     this.quests.noteDaily('air', t);
-    let money = t * t * 16 + t * 20 + dist * 1.3;
+    // gains plafonnés (12 s d'air, 600 m) : un saut bloqué ou un bug de physique ne rapporte pas une fortune
+    const tm = Math.min(t, 12);
+    let money = tm * tm * 16 + tm * 20 + Math.min(dist, 600) * 1.3;
     const lines = [`SAUT ${t.toFixed(1)} s`, `${Math.round(dist)} m · hauteur ${Math.round(A.maxH)} m`];
     if (roof) {
       S.roofLandings++;
@@ -797,7 +812,7 @@ class Game {
         const d = this.drift;
         this.drift = 0;
         if (d >= 15) {
-          const m = Math.round(d * 0.5);
+          const m = Math.min(1500, Math.round(d * 0.5)); // plafond par drift (tourner en rond sans fin)
           S.driftTotal += d;
           S.maxDrift = Math.max(S.maxDrift, d);
           this.earn(m);
@@ -1237,6 +1252,7 @@ class Game {
       if (n >= maxN) this.acc = 0;
       this.updateStunts(dt, inp);
       this.updateDriving(dt);
+      this.race.update(dt);
       this.saveTimer += dt;
       if (this.saveTimer > 3) {
         this.saveTimer = 0;

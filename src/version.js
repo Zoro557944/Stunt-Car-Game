@@ -1,2 +1,2 @@
 // Fichier généré par tools/version.mjs (ne pas modifier à la main)
-export const BUILD_ID = '20261211155540-i8km';
+export const BUILD_ID = '20261211161911-0cbn';
