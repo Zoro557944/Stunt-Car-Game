@@ -1,7 +1,6 @@
 // Interface : HUD, compteur, minicarte, menus (garage, quêtes, carte, options).
 import { CARS, PAINTS, CREDITS } from './cars.js';
 import { DAILY_BONUS } from './quests.js';
-import { exportCode, importCode } from './save.js';
 import thumbsJpg from '../assets/car_thumbs.jpg';
 
 // planche de vignettes (5 colonnes x 4 lignes, dans l'ordre de CARS)
@@ -546,14 +545,6 @@ export class UI {
           <option value="low" ${st.quality === 'low' ? 'selected' : ''}>Basse (la plus fluide)</option></select></label>
         <button class="btn danger" id="opt-reset">Effacer la sauvegarde</button>
       </div>
-      <h3>Sauvegarde</h3>
-      <p class="muted">Ta partie (argent, voitures, quêtes) est sauvegardée automatiquement dans ce navigateur, en 3 copies, toutes les 3 secondes et à la fermeture. Elle est conservée quand le jeu est mis à jour. Pour la transférer sur un autre appareil, copie ton code de sauvegarde.</p>
-      <div class="opts">
-        <button class="btn" id="save-copy">Copier mon code de sauvegarde</button>
-        <input id="save-code" placeholder="Colle ici un code de sauvegarde (SCG2-…)" style="flex:1;min-width:220px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font-size:16px">
-        <button class="btn ghost" id="save-load">Charger ce code</button>
-        <span id="save-msg" class="muted"></span>
-      </div>
       <table class="keys">
         <tr><td>Z / W / ↑</td><td>Accélérer</td></tr>
         <tr><td>S / ↓</td><td>Freiner / marche arrière</td></tr>
@@ -581,29 +572,6 @@ export class UI {
     root.querySelector('#opt-q').addEventListener('change', (e) => {
       st.quality = e.target.value;
       g.applyQuality();
-    });
-    const msg = root.querySelector('#save-msg');
-    root.querySelector('#save-copy').addEventListener('click', async () => {
-      const code = exportCode(g.save);
-      const input = root.querySelector('#save-code');
-      try {
-        await navigator.clipboard.writeText(code);
-        msg.textContent = '✔ Code copié : garde-le précieusement (notes, message…)';
-      } catch (e) {
-        input.value = code;
-        input.select();
-        msg.textContent = 'Code affiché dans la case : copie-le à la main.';
-      }
-    });
-    root.querySelector('#save-load').addEventListener('click', () => {
-      try {
-        const s = importCode(root.querySelector('#save-code').value);
-        if (!confirm(`Charger cette partie (${fmt(s.money)} $, ${s.owned.length} voiture(s)) ? La partie actuelle sera remplacée.`)) return;
-        g.loadFromCode(s);
-        msg.textContent = '✔ Partie chargée, redémarrage…';
-      } catch (e) {
-        msg.textContent = '✖ ' + ((e && e.message && !/JSON|atob|decode|character/i.test(e.message) && e.message) || 'Code invalide') + '.';
-      }
     });
     root.querySelector('#opt-reset').addEventListener('click', () => {
       if (confirm('Effacer toute ta progression (argent, voitures, quêtes) ?')) g.resetProgress();

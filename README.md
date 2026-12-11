@@ -25,8 +25,6 @@ La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans
 **Sauvegarde protégée** : chaque copie est signée (modifiée à la main = refusée) et la partie n'est pas accessible
 depuis la console du navigateur sur le site.
 
-**Codes de sauvegarde** (Options) : le même code marche autant de fois qu'on veut ; il est signé (un code
-modifié à la main est refusé).
 
 **Remise à zéro générale** : augmenter `RESET_ID` dans `src/save.js` efface la progression de tous les
 joueurs (argent, voitures, quêtes, étoiles) à leur prochain lancement ; les réglages sont gardés et les

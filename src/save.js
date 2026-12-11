@@ -117,6 +117,23 @@ function writeIDB(json) {
 }
 
 // Démarrage : la copie valide la plus récente parmi les trois
+// signature des copies de la sauvegarde (une copie modifiée à la main est refusée)
+const SALT = 'sCg2|stunt-car|9f3a71c2e8';
+function sign(str) {
+  // deux hachages 32 bits (FNV-1a et murmur) mélangés au sel
+  let h1 = 0x811c9dc5, h2 = 0x9747b28c;
+  const t = SALT + str + SALT;
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619);
+    h2 = Math.imul(h2 ^ c, 0x5bd1e995);
+    h2 ^= h2 >>> 13;
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 15), 0x2c1b3c6d) >>> 0;
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 0x297a2d39) >>> 0;
+  return h1.toString(36) + h2.toString(36);
+}
+
 // Chaque copie de la sauvegarde est signée : modifiée à la main (argent, voitures…), elle est refusée.
 const SEALED = 'stuntcar_sealed'; // présent une fois que l'appareil écrit des copies signées
 function sealedDevice() {
@@ -217,56 +234,4 @@ export function resetSave() {
         }),
     )
     .catch(() => {});
-}
-
-// ---- Code de sauvegarde (copier / coller entre appareils)
-// Le même code marche autant de fois qu'on veut. Il est signé : modifié à la main (argent, voitures…), il est refusé.
-const SALT = 'sCg2|stunt-car|9f3a71c2e8';
-function sign(str) {
-  // deux hachages 32 bits (FNV-1a et murmur) mélangés au sel
-  let h1 = 0x811c9dc5, h2 = 0x9747b28c;
-  const t = SALT + str + SALT;
-  for (let i = 0; i < t.length; i++) {
-    const c = t.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 16777619);
-    h2 = Math.imul(h2 ^ c, 0x5bd1e995);
-    h2 ^= h2 >>> 13;
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 15), 0x2c1b3c6d) >>> 0;
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 0x297a2d39) >>> 0;
-  return h1.toString(36) + h2.toString(36);
-}
-function b64(str) {
-  let bin = '';
-  for (const b of new TextEncoder().encode(str)) bin += String.fromCharCode(b);
-  return btoa(bin);
-}
-function unb64(str) {
-  const bin = atob(str);
-  return new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
-}
-
-export function exportCode(save) {
-  const data = { ...save, savedAt: Date.now() };
-  delete data.usedCodes;
-  const body = b64(JSON.stringify(data));
-  return 'SCG2-' + body + '.' + sign(body);
-}
-
-// Vérifie un code (signature) et renvoie la partie à charger
-export function importCode(code) {
-  const c = String(code || '').trim().replace(/\s+/g, '');
-  if (c.startsWith('SCG1-')) throw new Error('Ancien code : plus valable');
-  if (!c.startsWith('SCG2-')) throw new Error('Code invalide');
-  const dot = c.lastIndexOf('.');
-  const body = c.slice(5, dot);
-  if (dot < 6 || sign(body) !== c.slice(dot + 1)) throw new Error('Code invalide ou modifié');
-  const data = JSON.parse(unb64(body));
-  if (!data || typeof data !== 'object' || !('money' in data)) throw new Error('Code invalide');
-  if (data.reset !== RESET_ID) throw new Error("Code d'avant la remise à zéro : plus valable");
-  const s = normalizeSave(data);
-  delete s.cid;
-  delete s.usedCodes;
-  s.savedAt = Date.now();
-  return s;
 }
