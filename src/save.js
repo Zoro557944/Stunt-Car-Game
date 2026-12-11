@@ -11,10 +11,15 @@ const KEY = 'stuntcar_save_v1'; // nom inchangé : les parties existantes sont r
 const BACKUP = 'stuntcar_save_backup';
 const IDB_NAME = 'stuntcar_saves';
 const VERSION = 2;
+// Remise à zéro générale : changer ce numéro efface la progression de tous les joueurs (argent, voitures,
+// quêtes, étoiles, stats) à leur prochain lancement. Les réglages (qualité, son, caméra) sont gardés.
+// Les anciennes sauvegardes et les anciens codes de sauvegarde ne sont plus acceptés.
+export const RESET_ID = 1;
 
 export function defaultSave() {
   return {
     v: VERSION,
+    reset: RESET_ID,
     savedAt: 0,
     money: 2000,
     owned: ['cayman'],
@@ -34,6 +39,7 @@ export function normalizeSave(data) {
   if (!data || typeof data !== 'object') return def;
   const s = { ...def, ...data };
   s.v = VERSION;
+  s.reset = RESET_ID;
   s.stats = { ...def.stats, ...(data.stats || {}) };
   s.settings = { ...def.settings, ...(data.settings || {}) };
   s.colors = { ...(data.colors || {}) };
@@ -108,8 +114,15 @@ function writeIDB(json) {
 
 // Démarrage : la copie valide la plus récente parmi les trois
 export async function loadSave() {
-  const copies = [readLS(KEY), readLS(BACKUP), await readIDB()].filter(Boolean);
-  if (!copies.length) return defaultSave();
+  const all = [readLS(KEY), readLS(BACKUP), await readIDB()].filter(Boolean);
+  const copies = all.filter((d) => d.reset === RESET_ID);
+  if (!copies.length) {
+    // aucune partie, ou seulement des parties d'avant la remise à zéro : nouvelle partie (réglages gardés)
+    const fresh = defaultSave();
+    const old = all.find((d) => d.settings && typeof d.settings === 'object');
+    if (old) fresh.settings = { ...fresh.settings, ...old.settings };
+    return fresh;
+  }
   copies.sort((a, b) => (Number(b.savedAt) || 0) - (Number(a.savedAt) || 0));
   const s = normalizeSave(copies[0]);
   // stockage « persistant » : le navigateur évite d'effacer la partie pour faire de la place
@@ -124,6 +137,7 @@ export async function loadSave() {
 let lastBackup = 0;
 export function writeSave(save) {
   save.v = VERSION;
+  save.reset = RESET_ID;
   save.savedAt = Date.now();
   save.ownedAll = [...new Set([...(save.ownedAll || []), ...save.owned])];
   let json;
@@ -180,6 +194,7 @@ export function importCode(code) {
   const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
   const data = JSON.parse(new TextDecoder().decode(bytes));
   if (!data || typeof data !== 'object' || !('money' in data)) throw new Error('Code invalide');
+  if (data.reset !== RESET_ID) throw new Error('Code d\'avant la remise à zéro : plus valable');
   const s = normalizeSave(data);
   s.savedAt = Date.now();
   return s;

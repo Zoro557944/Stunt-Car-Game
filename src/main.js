@@ -1022,105 +1022,6 @@ class Game {
     }
   }
 
-  // « Bug » du grand bol : sur la paroi, tant qu'on accélère, la voiture reste collée au mur (force
-  // centripète) et gagne de la vitesse à chaque tour, jusqu'à 600 km/h. On lâche, ou on monte au rebord :
-  // éjection à pleine vitesse.
-  bowlAssist(dt, ctl) {
-    const car = this.car;
-    const B = this.bowl;
-    const wasOn = car.bowlMode && car.bowlAssisted;
-    car.bowlMode = false;
-    car.bowlAssisted = false;
-    const wasAssist = this.bowlWasOn;
-    this.bowlWasOn = false;
-    // juste après avoir lâché l'accélérateur à grande vitesse : l'élan n'est pas freiné par l'air
-    // pendant 1,5 s, la voiture monte la paroi et passe par-dessus le rebord
-    if (wasOn && !(ctl.throttle > 0) && car.body.velocity.length() > 70) this.bowlLaunch = 1.5;
-    if (this.bowlLaunch > 0) {
-      this.bowlLaunch -= dt;
-      car.bowlMode = true; // (pas de traînée, pas de force du bol)
-      return;
-    }
-    if (!B) return;
-    const b = car.body;
-    const dx = b.position.x - B.x;
-    const dz = b.position.z - B.z;
-    const d = Math.hypot(dx, dz);
-    this.bowlGrace = Math.max(0, (this.bowlGrace || 0) - dt);
-    if (d < 12 || d > B.R) return; // seulement sur la paroi intérieure
-    // hauteur et pente de la paroi à cet endroit (profil h = H (d/R)^4)
-    // paroi du bol creusé : h = H (d/R)^P - H (rebord au niveau du sol, fond 20 m plus bas)
-    const surf = B.H * Math.pow(d / B.R, B.P) - B.H;
-    const slope = (B.P * B.H * Math.pow(d, B.P - 1)) / Math.pow(B.R, B.P);
-    const above = b.position.y + MODEL_Y - surf; // bas des roues au-dessus de la paroi
-    let on = 0;
-    for (const wi of car.vehicle.wheelInfos) {
-      const bd = wi.isInContact && wi.raycastResult.body;
-      if (bd && bd.userData && bd.userData.kind === 'bowl') on++;
-    }
-    if (on >= 2) this.bowlGrace = 0.4;
-    else if (!(this.bowlGrace > 0 && above < 3)) return; // petits rebonds tolérés
-    const rx = dx / d;
-    const rz = dz / d;
-    const v = b.velocity;
-    const vt = -v.x * rz + v.z * rx; // vitesse tangentielle (sens du tour)
-    const sgn = Math.sign(vt) || 1;
-    const sp = Math.abs(vt);
-    if (sp < 12 || !(ctl.throttle > 0)) return; // on lâche l'accélérateur : plus collé, éjection
-    car.bowlMode = true;
-    car.bowlAssisted = true;
-    const m = car.mass;
-    const VMAX = 600 / 3.6;
-    // 1) poussée dans le sens du tour (accélère jusqu'à 600 km/h)
-    if (ctl.throttle > 0 && sp < VMAX) {
-      const a = 8; // poussée constante jusqu'à 600 km/h (≈ 30 s de tours)
-      b.applyForce(new CANNON.Vec3(-rz * sgn * a * m, 0, rx * sgn * a * m));
-    }
-    // 2) collée à la paroi : force centripète vers le centre du bol…
-    const ac = Math.min((sp * sp) / d, 1200);
-    b.applyForce(new CANNON.Vec3(-rx * ac * m, 0, -rz * ac * m));
-    // … la voiture garde sa hauteur sur la paroi (rayon visé) ; ←/→ la fait monter ou descendre doucement
-    if (!(this.bowlTargetR > 0) || !wasAssist) this.bowlTargetR = d;
-    const right = car.axes().right;
-    const outward = Math.sign(right.x * rx + right.z * rz) || 1; // braquer de ce côté = vers le rebord
-    this.bowlTargetR += ctl.steer * outward * 7 * dt;
-    this.bowlTargetR = Math.max(14, this.bowlTargetR);
-    if (this.bowlTargetR > B.R - 4) {
-      // on a braqué jusqu'en haut : on lâche la voiture, elle passe le rebord et s'envole
-      this.bowlTargetR = 0;
-      this.bowlLaunch = 1.5;
-      car.bowlMode = true;
-      car.bowlAssisted = false;
-      this.bowlWasOn = false;
-      return;
-    }
-    const vr = v.x * rx + v.z * rz;
-    const ar = 6 * (this.bowlTargetR - d) - 3 * vr;
-    b.applyForce(new CANNON.Vec3(rx * ar * m, 0, rz * ar * m));
-    // plaquage contre la paroi
-    const nl = Math.hypot(slope, 1);
-    const nx = (-slope * rx) / nl;
-    const ny = 1 / nl;
-    const nz = (-slope * rz) / nl;
-    const glue = m * 3;
-    b.applyForce(new CANNON.Vec3(-nx * glue, -ny * glue, -nz * glue));
-    // pas de décollage de la paroi tant qu'on tourne (les petites bosses ne nous éjectent plus)
-    const vn = v.x * nx + v.y * ny + v.z * nz;
-    if (vn > 1) {
-      v.x -= nx * (vn - 1);
-      v.y -= ny * (vn - 1);
-      v.z -= nz * (vn - 1);
-    }
-    // la voiture pivote avec le cercle (à ces vitesses le volant ne suffit plus) : elle reste alignée sur la paroi
-    const av = b.angularVelocity;
-    const wDes = (-sgn * sp) / d;
-    av.y += (wDes - av.y) * Math.min(1, dt * 12);
-    this.bowlWasOn = true;
-    // 3) limite à 600 km/h
-    const tot = Math.hypot(v.x, v.y, v.z);
-    if (tot > VMAX) v.scale(VMAX / tot, v);
-  }
-
   // Garage : la caméra tourne lentement autour de la voiture en restant sur des angles dégagés (jamais
   // derrière un immeuble) ; l'image est décalée pour que la voiture apparaisse à côté du menu
   // (à gauche en paysage, en haut en portrait).
@@ -1329,7 +1230,6 @@ class Game {
       while (this.acc >= F && n < maxN) {
         this.car.update(ctl, F);
         this.car.preventTunnel(this.world, F);
-        this.bowlAssist(F, ctl);
         this.world.step(F);
         this.acc -= F;
         n++;

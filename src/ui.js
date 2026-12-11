@@ -602,7 +602,7 @@ export class UI {
         g.loadFromCode(s);
         msg.textContent = '✔ Partie chargée, redémarrage…';
       } catch (e) {
-        msg.textContent = '✖ Code invalide.';
+        msg.textContent = /remise à zéro/.test(e && e.message) ? '✖ ' + e.message + '.' : '✖ Code invalide.';
       }
     });
     root.querySelector('#opt-reset').addEventListener('click', () => {

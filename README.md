@@ -22,6 +22,10 @@ La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans
 
 ## 🔄 Mises à jour
 
+**Remise à zéro générale** : augmenter `RESET_ID` dans `src/save.js` efface la progression de tous les
+joueurs (argent, voitures, quêtes, étoiles) à leur prochain lancement ; les réglages sont gardés et les
+anciens codes de sauvegarde sont refusés.
+
 À chaque `npm run build`, le jeu reçoit un nouveau numéro de version (`version.json`). Les joueurs qui ont
 encore l'ancienne version ouverte voient un écran plein « Nouvelle version disponible » (vérifié toutes les
 30 s et au retour sur l'onglet) : leur partie est sauvegardée, le jeu est arrêté et bloqué, et le seul choix
@@ -69,7 +73,7 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
 - **Parc central** au milieu de la ville : terrain d'herbe avec des bosses de toutes tailles et une colline.
 - **Aéroport** : piste avec tremplins (dont un méga tremplin), une dizaine de **tremplins espacés de tailles variées**, **4 tremplins tonneau**, **grands tremplins rouges** vers les toits des hangars et du terminal, accès au **Grand bol**, saut par-dessus un **avion**, parc à conteneurs.
 - **Stunt Park** : méga tremplin de 30 m, saut par-dessus les bus, saut sur un bâtiment, table pyramide, champ de kickers, quarter pipes.
-- **Grand bol** (à l'ouest de l'aéroport) : creusé dans le sol, 100 m de large et 14 m de profondeur. Accélérateur enfoncé sur la paroi : la voiture reste collée, garde sa hauteur et monte jusqu'à **600 km/h** (≈ 25 s) ; ←/→ pour monter ou descendre sur la paroi, braquer jusqu'au rebord pour s'envoler.
+- **Grand bol** (à l'ouest de l'aéroport) : creusé dans le sol, 100 m de large et 14 m de profondeur. Physique normale : on roule sur la paroi comme sur n'importe quelle pente.
 - **Champ de terre** : bosses en série, dunes, tremplins de terre.
 - **Collines** et **campagne** : grandes collines, **bosses de terre dans l'herbe** (seules ou en série), forêts de feuillus et de sapins.
 - **Autoroute géante** qui fait le tour de la carte : 2 × 2 voies, terre-plein central, glissières, sans tremplin, **virages arrondis** (rayon 400 m) pour garder sa vitesse.

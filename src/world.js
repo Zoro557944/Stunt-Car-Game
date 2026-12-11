@@ -485,8 +485,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
 
   // ancien emplacement du bol (gardé pour les tirages au sort : le reste de la carte ne bouge pas)
   const BOWL = { x: -380, z: -960, R: 28, H: 11, L: 40 };
-  // --- GRAND BOL (à l'ouest de l'aéroport) : 200 m de large ; en tournant sur la paroi on accélère
-  //     jusqu'à 600 km/h (voir Game.bowlAssist), puis on peut ressortir par-dessus le rebord ---
+  // --- GRAND BOL (à l'ouest de l'aéroport) : creusé dans le sol, 100 m de large, physique normale ---
   B.radial({
     x: DUG.x,
     z: DUG.z,

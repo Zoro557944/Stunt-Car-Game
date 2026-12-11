@@ -190,12 +190,10 @@ export class Vehicle {
     // Frein à main : bloque l'arrière et réduit l'adhérence arrière (drift)
     const hb = input.handbrake ? 1 : 0;
     this.braking = brake > 0 || hb > 0;
-    // dans le « bug » du bol, c'est la paroi qui tient la voiture : les pneus ne freinent presque plus
-    const bowlSlip = this.bowlMode ? 0.05 : 1;
-    v.wheelInfos[0].frictionSlip = this.baseFrontSlip * bowlSlip;
-    v.wheelInfos[1].frictionSlip = this.baseFrontSlip * bowlSlip;
-    v.wheelInfos[2].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1) * bowlSlip;
-    v.wheelInfos[3].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1) * bowlSlip;
+    v.wheelInfos[0].frictionSlip = this.baseFrontSlip;
+    v.wheelInfos[1].frictionSlip = this.baseFrontSlip;
+    v.wheelInfos[2].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1);
+    v.wheelInfos[3].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1);
     if (hb) {
       v.setBrake(this.mass * 9.82 * 0.6 / 2 * dt, 2);
       v.setBrake(this.mass * 9.82 * 0.6 / 2 * dt, 3);
@@ -204,14 +202,13 @@ export class Vehicle {
     }
 
     // --- Aérodynamique : traînée + appui
-    // dans le grand bol (« bug » de vitesse) : plus de traînée, la voiture peut monter jusqu'à 600 km/h
-    const dragMag = this.bowlMode ? 0 : this.dragK * speed * speed + (contacts > 0 ? this.mass * 0.12 : 0);
+    const dragMag = this.dragK * speed * speed + (contacts > 0 ? this.mass * 0.12 : 0);
     if (speed > 0.1) {
       this._tmp.copy(vel);
       this._tmp.scale(-dragMag / speed, this._tmp);
       b.applyForce(this._tmp);
     }
-    if (contacts > 0 && !this.bowlMode) {
+    if (contacts > 0) {
       const down = 0.9 * speed * speed * this.def.grip; // appui aéro (coupé dans le bol : sinon les suspensions s'écrasent)
       b.applyForce(this._tmp.set(-up.x * down, -up.y * down, -up.z * down));
     }
