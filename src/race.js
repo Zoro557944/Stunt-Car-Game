@@ -30,9 +30,9 @@ const RC = 26; // rayon des virages (m)
 const STEP = 2; // un point tous les 2 m
 const PLAYER_SLOT = { s: -14, lane: 3.2 };
 // rond jaune sur le trottoir (à côté de la rue : on ne le traverse pas en roulant dans la rue)
-export const RACE_RING = { x: 281.5, z: 236, r: 2.8 };
+export const RACE_RING = { x: 284, z: 234, r: 6 }; // 12 m de large : du bord de la rue jusque sur l'herbe
 // téléportation « Course » : juste devant le rond, tourné vers lui
-export const RACE_SPAWN = { id: 'race', name: 'Course 🏁', x: 281.5, z: 250, yaw: 0 };
+export const RACE_SPAWN = { id: 'race', name: 'Course 🏁', x: 284, z: 252, yaw: 0 };
 const WALL_OFF = 7.6; // murs invisibles de chaque côté de la route pendant la course
 const ROADS_IN = [-170, -70, 70, 170]; // rues de la ville qui partent du boulevard (côté intérieur)
 const ROADS_OUT = [0]; // routes qui partent vers l'extérieur
@@ -201,12 +201,12 @@ export class Race {
     // rond jaune sur le trottoir + petite pancarte « COURSE »
     const R = RACE_RING;
     const padMat = new THREE.MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.5, depthWrite: false });
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(R.r, 40), padMat);
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(R.r, 64), padMat);
     pad.rotation.x = -Math.PI / 2;
     pad.position.set(R.x, 0.14, R.z);
     g.add(pad);
     this.padMesh = pad;
-    const rim = new THREE.Mesh(new THREE.RingGeometry(R.r - 0.25, R.r, 48), new THREE.MeshBasicMaterial({ color: '#ffe866' }));
+    const rim = new THREE.Mesh(new THREE.RingGeometry(R.r - 0.4, R.r, 64), new THREE.MeshBasicMaterial({ color: '#ffe866' }));
     rim.rotation.x = -Math.PI / 2;
     rim.position.set(R.x, 0.15, R.z);
     g.add(rim);
@@ -231,8 +231,8 @@ export class Race {
     const bw = 8;
     const bh = 4;
     const by = 6;
-    const bx = R.x + 2.5;
-    const bz = R.z - 5; // juste après le rond (les poteaux ne sont pas dans le rond)
+    const bx = R.x + 1.5;
+    const bz = R.z - R.r - 2; // juste après le rond (les poteaux ne sont pas dans le rond)
     const bmat = new THREE.MeshBasicMaterial({ map: lt });
     for (const rot of [0, Math.PI]) {
       const face = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), bmat);
@@ -639,7 +639,7 @@ export class Race {
     this.padMesh.material.opacity = 0.35 + 0.2 * Math.sin(G.time * 4);
     if (this.state === 'idle') {
       if (dPad < 220 && !this.loading) this.preload();
-      if (this.block && dPad > 10) this.block = false;
+      if (this.block && dPad > RACE_RING.r + 8) this.block = false;
       if (!this.block && this.inZone(p) && c.body.position.y < 3) this.open();
       else if (!this.block && dPad < 60) this.showHud('🏁 <b>Course</b> : roule sur le rond jaune');
       else this.showHud('');

@@ -33,7 +33,7 @@ export const SPAWNS = [
   { id: 'mega', name: 'Méga tremplin', x: 880, z: 200, yaw: 0 },
   { id: 'dirt', name: 'Champ de terre', x: -560, z: 0, yaw: DIRS.W },
   { id: 'hills', name: 'Collines', x: 0, z: 630, yaw: DIRS.S },
-  { id: 'race', name: 'Course 🏁', x: 281.5, z: 250, yaw: 0 }, // devant le rond jaune de la course (voir RACE_SPAWN dans race.js)
+  { id: 'race', name: 'Course 🏁', x: 284, z: 252, yaw: 0 }, // devant le rond jaune de la course (voir RACE_SPAWN dans race.js)
 ];
 
 export function buildWorld(scene, world, groundMat, assets = {}) {
