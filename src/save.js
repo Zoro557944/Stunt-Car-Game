@@ -12,9 +12,10 @@ const BACKUP = 'stuntcar_save_backup';
 const IDB_NAME = 'stuntcar_saves';
 const VERSION = 2;
 // Remise à zéro générale : changer ce numéro efface la progression de tous les joueurs (argent, voitures,
-// quêtes, étoiles, stats) à leur prochain lancement. Les réglages (qualité, son, caméra) sont gardés.
-// Les anciennes sauvegardes et les anciens codes de sauvegarde ne sont plus acceptés.
-export const RESET_ID = 1;
+// quêtes, stats) à leur prochain lancement ; ils repartent avec RESET_MONEY. Les étoiles trouvées et les
+// réglages (qualité, son, caméra) sont gardés. Les anciens codes de sauvegarde ne sont plus acceptés.
+export const RESET_ID = 2;
+const RESET_MONEY = 100000;
 
 export function defaultSave() {
   return {
@@ -119,8 +120,14 @@ export async function loadSave() {
   if (!copies.length) {
     // aucune partie, ou seulement des parties d'avant la remise à zéro : nouvelle partie (réglages gardés)
     const fresh = defaultSave();
+    if (!all.length) return fresh; // tout nouveau joueur
+    all.sort((a, b) => (Number(b.savedAt) || 0) - (Number(a.savedAt) || 0));
     const old = all.find((d) => d.settings && typeof d.settings === 'object');
     if (old) fresh.settings = { ...fresh.settings, ...old.settings };
+    // étoiles gardées : toutes celles trouvées, dans n'importe quelle copie
+    for (const d of all) if (d.starsFound && typeof d.starsFound === 'object') Object.assign(fresh.starsFound, d.starsFound);
+    fresh.stats.stars = Object.keys(fresh.starsFound).length;
+    fresh.money = RESET_MONEY;
     return fresh;
   }
   copies.sort((a, b) => (Number(b.savedAt) || 0) - (Number(a.savedAt) || 0));
