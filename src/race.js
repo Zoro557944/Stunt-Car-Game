@@ -1,7 +1,7 @@
 // Course : un tour de 5 km (ville, aéroport, tronçon d'autoroute, Stunt Park, retour en ville), contre 3 pilotes.
 // Départ : rouler sur le rond jaune (trottoir de la rue est, ou « Course 🏁 » dans la carte), choisir la
 // difficulté, puis compte à rebours 5 -> 0 avec 5 feux rouges qui passent au vert au départ.
-// Gains selon la place : 1er 5 000 $, 2e 3 000 $, 3e 2 000 $ (facile -15 %, normal, difficile +15 %).
+// Gains selon la place : 1er 4 000 $, 2e 2 400 $, 3e 1 600 $ (facile -15 %, normal, difficile +15 %).
 // Les adversaires ne dépassent jamais la vitesse max de la voiture du joueur. Ce sont des voitures
 // « fantômes » : elles ne bloquent pas et ne poussent pas le joueur.
 import * as THREE from 'three';
@@ -11,7 +11,7 @@ import { loadRealModel } from './realcar.js';
 import { RACE_START, RACE_WAYPOINTS, buildRacePath } from './raceroute.js';
 
 export const RACE_LAPS = 1; // un seul grand tour : ville + autoroute (voir raceroute.js)
-export const RACE_PRIZES = [5000, 3000, 2000];
+export const RACE_PRIZES = [4000, 2400, 1600]; // normal (facile -15 %, difficile +15 %)
 // difficulté : gains et niveau des adversaires (vitesse max, accélération, vitesse en virage, rattrapage)
 export const RACE_LEVELS = {
   easy: { name: 'Facile', gain: 0.85, top: 0.92, acc: 0.95, lat: 0.88, band: 0.6 },
