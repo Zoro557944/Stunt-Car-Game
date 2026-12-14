@@ -767,7 +767,7 @@ class Game {
     this.quests.noteDaily('air', t);
     // gains plafonnés (12 s d'air, 600 m) : un saut bloqué ou un bug de physique ne rapporte pas une fortune
     const tm = Math.min(t, 12);
-    let money = tm * tm * 16 + tm * 20 + Math.min(dist, 600) * 1.3;
+    let money = (tm * tm * 16 + tm * 20 + Math.min(dist, 600) * 1.3) * 0.8; // gains des sauts un peu réduits
     const lines = [`SAUT ${t.toFixed(1)} s`, `${Math.round(dist)} m · hauteur ${Math.round(A.maxH)} m`];
     if (roof) {
       S.roofLandings++;
@@ -800,7 +800,7 @@ class Game {
       S.totalDist += d;
       const brand = car.def.brand;
       S.brandDist[brand] = (S.brandDist[brand] || 0) + d;
-      if (kmh > 10) this.earn(d * (0.04 + Math.abs(car.speed) / 2000));
+      if (kmh > 10) this.earn(d * (0.04 + Math.abs(car.speed) / 2000) * 0.8); // gains en roulant un peu réduits
     }
     if (car.nitroActive) S.nitroTime += dt;
     // drift
