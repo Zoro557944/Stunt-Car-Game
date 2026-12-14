@@ -1,3 +1,4 @@
+import { SNOW } from './season.js';
 import { raceRouteDist } from './raceroute.js';
 // Construction de l'open world : ville + parc à bosses, aéroport à rampes, stunt park,
 // champ de terre, collines, campagne avec arbres et autoroute périphérique.
@@ -5,7 +6,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { Builder, DIRS, mulberry32 } from './builder.js';
 import { makeTextures } from './textures.js';
-import { antiTile, groundTextures, roadTexture, facadeMaps, buildMountains, placeTrees, patchAlphaMap } from './scenery.js';
+import { snowTexture, antiTile, groundTextures, roadTexture, facadeMaps, buildMountains, placeTrees, patchAlphaMap } from './scenery.js';
 
 export const MAP_HALF = 1150;
 
@@ -50,8 +51,12 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   const std = (opts) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.0, ...opts });
 
   const grassMap = assets.grass || T.grass;
+  const snowMap = SNOW ? snowTexture() : null;
+  // herbe, ou neige pour Noël (voir season.js)
   const grassStd = (color, extra = {}) =>
-    antiTile(std({ map: grassMap, normalMap: assets.grassNormal || null, normalScale: new THREE.Vector2(0.8, 0.8), color, roughness: 0.95, envMapIntensity: 0.4, ...extra }), { macro: 0.012, amount: 0.4 });
+    SNOW
+      ? antiTile(std({ map: snowMap, normalMap: assets.grassNormal || null, normalScale: new THREE.Vector2(0.35, 0.35), color: '#ffffff', roughness: 0.8, envMapIntensity: 0.6, ...extra }), { macro: 0.012, amount: 0.25 })
+      : antiTile(std({ map: grassMap, normalMap: assets.grassNormal || null, normalScale: new THREE.Vector2(0.8, 0.8), color, roughness: 0.95, envMapIntensity: 0.4, ...extra }), { macro: 0.012, amount: 0.4 });
   const PO = (f) => ({ polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f });
   const M = {
     grass: grassStd('#c4d6a4'),
@@ -326,8 +331,8 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   }
 
   // --- Parc central avec bosses ---
-  B.ground({ x: 0, z: 0, w: 126, d: 126, mat: M.park, y: 0.05, mapColor: '#5da13e' });
-  B.hill({ x: 0, z: 0, r: 24, h: 5.5, mat: M.hill, mapColor: '#4f9a35' });
+  B.ground({ x: 0, z: 0, w: 126, d: 126, mat: M.park, y: 0.05, mapColor: SNOW ? '#eef2f7' : '#5da13e' });
+  B.hill({ x: 0, z: 0, r: 24, h: 5.5, mat: M.hill, mapColor: SNOW ? '#d4dde7' : '#4f9a35' });
   stars.push([0, 7.5, 0]);
   const parkBumps = [
     [-38, -38, 10, 2.2], [38, -38, 12, 2.8], [-38, 38, 11, 2.4], [38, 38, 9, 1.8],
@@ -336,7 +341,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     [-25, 28, 4, 0.6], [26, -26, 4, 0.7], [-28, -20, 4, 0.6], [24, 24, 4, 0.7],
     [52, 52, 6, 1.2], [-52, -52, 6, 1.1], [52, -52, 6, 1.3], [-52, 52, 6, 1.0],
   ];
-  for (const [x, z, r, h] of parkBumps) B.hill({ x, z, r, h, mat: M.hill, mapColor: '#4f9a35' });
+  for (const [x, z, r, h] of parkBumps) B.hill({ x, z, r, h, mat: M.hill, mapColor: SNOW ? '#d4dde7' : '#4f9a35' });
   kicker(-30, 0, 'E', { w: 6, L: 7, h: 1.4 });
   kicker(30, 0, 'W', { w: 6, L: 7, h: 1.4 });
   kicker(0, 28, 'N', { w: 6, L: 7, h: 1.4 });
@@ -612,7 +617,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   const hills = [
     [-220, 760, 70, 14], [-60, 880, 90, 22], [150, 760, 60, 12], [240, 900, 70, 16], [-250, 940, 50, 10], [60, 700, 30, 5],
   ];
-  for (const [x, z, r, h] of hills) B.hill({ x, z, r, h, mat: M.hill, mapColor: '#3d7d2a' });
+  for (const [x, z, r, h] of hills) B.hill({ x, z, r, h, mat: M.hill, mapColor: SNOW ? '#c9d3de' : '#3d7d2a' });
   stars.push([-60, 24, 880], [240, 18, 900], [-220, 16, 760]);
   kicker(-130, 690, 'W', { w: 10, L: 14, h: 3.5 });
   kicker(140, 660, 'E', { w: 10, L: 14, h: 3.5 });

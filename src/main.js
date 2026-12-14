@@ -18,6 +18,7 @@ import { Effects } from './effects.js';
 import { batchStatic, cullTrees, mergeStaticBodies } from './perf.js';
 import { BUILD_ID } from './version.js';
 import { Race } from './race.js';
+import { SNOW } from './season.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -344,8 +345,9 @@ class Game {
     this.fixed = 1 / Q.hz;
     this.maxSteps = Q.hz === 60 ? 4 : 8;
     if (this.grass) {
-      this.grass.mesh.visible = Q.grassN > 0;
-      if (Q.grassN > 0) this.grass.setDensity(Q.grassN, Q.grassR);
+      const blades = Q.grassN > 0 && !SNOW; // neige : pas de brins d'herbe
+      this.grass.mesh.visible = blades;
+      if (blades) this.grass.setDensity(Q.grassN, Q.grassR);
     }
     // filtrage des textures (sol, routes, façades vues en biais)
     const maxAniso = Math.min(Q.aniso, this.renderer.capabilities.getMaxAnisotropy());
@@ -767,7 +769,7 @@ class Game {
     this.quests.noteDaily('air', t);
     // gains plafonnés (12 s d'air, 600 m) : un saut bloqué ou un bug de physique ne rapporte pas une fortune
     const tm = Math.min(t, 12);
-    let money = (tm * tm * 16 + tm * 20 + Math.min(dist, 600) * 1.3) * 0.85; // gains des sauts un peu réduits (-15 %)
+    let money = (tm * tm * 16 + tm * 20 + Math.min(dist, 600) * 1.3) * 0.9; // gains des sauts un peu réduits (-10 %)
     const lines = [`SAUT ${t.toFixed(1)} s`, `${Math.round(dist)} m · hauteur ${Math.round(A.maxH)} m`];
     if (roof) {
       S.roofLandings++;
@@ -800,7 +802,7 @@ class Game {
       S.totalDist += d;
       const brand = car.def.brand;
       S.brandDist[brand] = (S.brandDist[brand] || 0) + d;
-      if (kmh > 10) this.earn(d * (0.04 + Math.abs(car.speed) / 2000) * 0.85); // gains en roulant un peu réduits (-15 %)
+      if (kmh > 10) this.earn(d * (0.04 + Math.abs(car.speed) / 2000) * 0.9); // gains en roulant un peu réduits (-10 %)
     }
     if (car.nitroActive) S.nitroTime += dt;
     // drift

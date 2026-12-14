@@ -256,8 +256,8 @@ const DAILY_POOL = [
   { k: 'airtot', kind: 'delta', stat: 'totalAir', vals: [30, 60, 120], title: (v) => `${v} s dans les airs`, desc: (v) => `Cumule ${v} s en l'air aujourd'hui.`, unit: (x) => Math.round(x) + ' s' },
 ];
 export const DAILY_COUNT = 10;
-export const DAILY_REWARD = 4000;
-export const DAILY_BONUS = 10000;
+export const DAILY_REWARD = 6000;
+export const DAILY_BONUS = 15000;
 
 const getStat = (s, path) => path.split('.').reduce((o, k) => (o ? o[k] : 0), s) || 0;
 

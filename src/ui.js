@@ -1,3 +1,4 @@
+import { SNOW } from './season.js';
 import { exportCode, importCode, accessHash, ACCESS_HASH } from './save.js';
 import { BUILD_ID } from './version.js';
 // Interface : HUD, compteur, minicarte, menus (garage, quêtes, carte, options).
@@ -59,7 +60,7 @@ export class UI {
     c.width = c.height = size;
     const ctx = c.getContext('2d');
     const s = size / (MAP_HALF * 2);
-    ctx.fillStyle = '#4c7f36';
+    ctx.fillStyle = SNOW ? '#dfe6ee' : '#4c7f36'; // neige (Noël) ou herbe
     ctx.fillRect(0, 0, size, size);
     const draw = (it) => {
       ctx.save();
@@ -94,7 +95,7 @@ export class UI {
     ctx.beginPath();
     ctx.arc(W / 2, W / 2, W / 2 - 2, 0, Math.PI * 2);
     ctx.clip();
-    ctx.fillStyle = '#3b6a2a';
+    ctx.fillStyle = SNOW ? '#d3dbe4' : '#3b6a2a';
     ctx.fillRect(0, 0, W, W);
     ctx.translate(W / 2, W / 2);
     ctx.rotate(heading);

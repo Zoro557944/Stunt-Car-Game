@@ -1,3 +1,4 @@
+import { SNOW } from './season.js';
 // Décor réaliste : ciel physique, montagnes à relief, arbres détaillés, touffes d'herbe,
 // taches de terre, matériaux de sol sans répétition visible.
 import * as THREE from 'three';
@@ -168,6 +169,13 @@ function noiseTexture(size, colA, colB, scale, extra) {
   return { map: toTex(c), normal: toTex(cn, false) };
 }
 
+// neige (décor de Noël) : blanc légèrement bleuté avec un peu de relief
+export function snowTexture() {
+  const t = noiseTexture(256, '#dfe7f1', '#ffffff', 8).map;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
 export function groundTextures() {
   const T = {};
   T.asphalt = noiseTexture(512, '#2c2e31', '#4a4c50', 22, (x, s) => {
@@ -328,7 +336,7 @@ export function buildMountains(scene, rnd, list) {
       tmp.copy(grass).lerp(grass2, nv);
       const rockAmt = THREE.MathUtils.smoothstep(slope + hn * 0.5 + (nv - 0.5) * 0.25, 0.32, 0.5);
       tmp.lerp(rock.clone().lerp(rock2, nv), rockAmt);
-      const snowLine = m.snow !== undefined ? m.snow : 0.62;
+      const snowLine = SNOW ? 0.1 : m.snow !== undefined ? m.snow : 0.62; // Noël : montagnes enneigées jusqu'en bas
       const snowAmt = THREE.MathUtils.smoothstep(hn - slope * 0.55 + (nv - 0.5) * 0.15, snowLine, snowLine + 0.06);
       tmp.lerp(snow, snowAmt);
       col[i * 3] = tmp.r;
@@ -479,6 +487,21 @@ export function placeTrees(scene, positions, rnd) {
   const geos = makeTreeGeometries(rnd);
   const woodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+  if (SNOW) {
+    // arbres enneigés : le dessus du feuillage devient blanc, un peu de vert reste dessous
+    const snow = new THREE.Color('#f4f8fc');
+    for (const g of geos) {
+      const col = g.leaves.attributes.color;
+      const nor = g.leaves.attributes.normal;
+      const c = new THREE.Color();
+      for (let i = 0; i < col.count; i++) {
+        const w = 0.62 + 0.36 * Math.max(0, nor.getY(i));
+        c.setRGB(col.getX(i), col.getY(i), col.getZ(i)).lerp(snow, w);
+        col.setXYZ(i, c.r, c.g, c.b);
+      }
+      col.needsUpdate = true;
+    }
+  }
   const groups = geos.map(() => []);
   for (const p of positions) {
     const v = p[3] !== undefined ? p[3] : Math.floor(rnd() * geos.length);
