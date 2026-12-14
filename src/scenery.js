@@ -496,7 +496,8 @@ export function placeTrees(scene, positions, rnd) {
     list.forEach(([x, z, s], i) => {
       e.set((rnd() - 0.5) * 0.06, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.06);
       q.setFromEuler(e);
-      m4.compose(new THREE.Vector3(x, -0.1, z), q, new THREE.Vector3(s * (0.9 + rnd() * 0.2), s, s * (0.9 + rnd() * 0.2)));
+      const k = list[i].gone ? 0 : 1; // arbre retiré : taille nulle (même tirage au sort)
+      m4.compose(new THREE.Vector3(x, -0.1, z), q, new THREE.Vector3(s * (0.9 + rnd() * 0.2) * k, s * k, s * (0.9 + rnd() * 0.2) * k));
       wood.setMatrixAt(i, m4);
       leaves.setMatrixAt(i, m4);
       col.setRGB(0.85 + rnd() * 0.3, 0.88 + rnd() * 0.25, 0.75 + rnd() * 0.3);

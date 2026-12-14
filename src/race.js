@@ -5,6 +5,7 @@
 // Les adversaires ne dépassent jamais la vitesse max de la voiture du joueur. Ce sont des voitures
 // « fantômes » : elles ne bloquent pas et ne poussent pas le joueur.
 import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
 import { carById } from './cars.js';
 import { buildCarVisual } from './carmodel.js';
 import { loadRealModel } from './realcar.js';
@@ -14,9 +15,11 @@ export const RACE_LAPS = 1; // un seul grand tour : ville + autoroute (voir race
 export const RACE_PRIZES = [4000, 2400, 1600]; // normal (facile -15 %, difficile +15 %)
 // difficulté : gains et niveau des adversaires (vitesse max, accélération, vitesse en virage, rattrapage)
 export const RACE_LEVELS = {
-  easy: { name: 'Facile', gain: 0.85, top: 0.92, acc: 0.95, lat: 0.88, band: 0.6 },
-  normal: { name: 'Normal', gain: 1, top: 0.97, acc: 1.2, lat: 1.05, band: 1 },
-  hard: { name: 'Difficile', gain: 1.15, top: 1, acc: 1.45, lat: 1.18, band: 1.3 },
+  // facile = ancien normal, normal = proche de l'ancien difficile, difficile = encore plus fort
+  // (vitesse max toujours plafonnée à celle de la voiture du joueur : top <= 1)
+  easy: { name: 'Facile', gain: 0.85, top: 0.97, acc: 1.2, lat: 1.05, band: 1 },
+  normal: { name: 'Normal', gain: 1, top: 1, acc: 1.4, lat: 1.15, band: 1.25 },
+  hard: { name: 'Difficile', gain: 1.15, top: 1, acc: 1.75, lat: 1.3, band: 1.6 },
 };
 export const racePrize = (place, lv) => Math.round(((RACE_PRIZES[place] || 0) * RACE_LEVELS[lv].gain) / 10) * 10;
 const START = RACE_START; // ligne de départ / d'arrivée (rue est, vers le nord)
@@ -348,12 +351,69 @@ export class Race {
     }
     scene.add(g);
     this.guides = g;
+    this.buildRails(scene);
+  }
+
+  // glissières métalliques des deux côtés du circuit (comme sur l'autoroute), seulement pendant la course.
+  // Sur l'autoroute elle-même, ses vraies glissières suffisent.
+  buildRails(scene) {
+    const { P } = this.path;
+    const OFF = 8; // route de 14 m + 1 m
+    const seg = 4; // morceaux de 8 m
+    const parts = [];
+    for (let i = 0; i < P.length; i += seg) {
+      const a = P[i];
+      const b = P[(i + seg) % P.length];
+      if (Math.max(Math.abs(a.x), Math.abs(a.z), Math.abs(b.x), Math.abs(b.z)) > 1022) continue;
+      for (const side of [-1, 1]) {
+        const ax = a.x - a.tz * OFF * side;
+        const az = a.z + a.tx * OFF * side;
+        const bx = b.x - b.tz * OFF * side;
+        const bz = b.z + b.tx * OFF * side;
+        parts.push({ x: (ax + bx) / 2, z: (az + bz) / 2, len: Math.hypot(bx - ax, bz - az) + 0.6, yaw: Math.atan2(bx - ax, bz - az) });
+      }
+    }
+    // visuel : une seule boîte instanciée (glissière + poteau)
+    const mat = new THREE.MeshStandardMaterial({ color: '#c9ced4', roughness: 0.35, metalness: 0.85 });
+    const geo = new THREE.BoxGeometry(0.35, 0.85, 1);
+    const mesh = new THREE.InstancedMesh(geo, mat, parts.length);
+    const m4 = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    parts.forEach((r, i) => {
+      q.setFromAxisAngle(up, r.yaw);
+      m4.compose(new THREE.Vector3(r.x, 0.43, r.z), q, new THREE.Vector3(1, 1, r.len));
+      mesh.setMatrixAt(i, m4);
+    });
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.visible = false;
+    scene.add(mesh);
+    this.railMesh = mesh;
+    // collisions : par paquets proches (la physique ne teste que les glissières voisines)
+    this.railBodies = [];
+    let body = null;
+    for (const r of parts) {
+      if (!body || body.shapes.length >= 24) {
+        body = new CANNON.Body({ mass: 0 });
+        body.userData = { kind: 'rail' };
+        this.railBodies.push(body);
+      }
+      const qq = new CANNON.Quaternion();
+      qq.setFromEuler(0, r.yaw, 0);
+      body.addShape(new CANNON.Box(new CANNON.Vec3(0.18, 0.45, r.len / 2)), new CANNON.Vec3(r.x, 0.45, r.z), qq);
+    }
   }
 
   setGuides(on) {
     if (!this.guides) this.buildTrackGuides();
     this.guides.visible = on;
     if (this.chevrons) this.chevrons.visible = on;
+    if (this.railMesh) this.railMesh.visible = on;
+    const w = this.game.world;
+    const inWorld = this.railBodies.length && w.bodies.includes(this.railBodies[0]);
+    if (on && !inWorld) for (const b of this.railBodies) w.addBody(b);
+    if (!on && inWorld) for (const b of this.railBodies) w.removeBody(b);
   }
 
   // progression du joueur sur le circuit (cherchée près de la dernière position connue)

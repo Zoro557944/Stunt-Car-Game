@@ -235,3 +235,46 @@ export function resetSave() {
     )
     .catch(() => {});
 }
+function b64(str) {
+  let bin = '';
+  for (const b of new TextEncoder().encode(str)) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+function unb64(str) {
+  const bin = atob(str);
+  return new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
+}
+
+export function exportCode(save) {
+  const data = { ...save, savedAt: Date.now() };
+  delete data.usedCodes;
+  const body = b64(JSON.stringify(data));
+  return 'SCG2-' + body + '.' + sign(body);
+}
+
+// Vérifie un code (signature) et renvoie la partie à charger
+export function importCode(code) {
+  const c = String(code || '').trim().replace(/\s+/g, '');
+  if (c.startsWith('SCG1-')) throw new Error('Ancien code : plus valable');
+  if (!c.startsWith('SCG2-')) throw new Error('Code invalide');
+  const dot = c.lastIndexOf('.');
+  const body = c.slice(5, dot);
+  if (dot < 6 || sign(body) !== c.slice(dot + 1)) throw new Error('Code invalide ou modifié');
+  const data = JSON.parse(unb64(body));
+  if (!data || typeof data !== 'object' || !('money' in data)) throw new Error('Code invalide');
+  if (data.reset !== RESET_ID) throw new Error("Code d'avant la remise à zéro : plus valable");
+  const s = normalizeSave(data);
+  delete s.cid;
+  delete s.usedCodes;
+  s.savedAt = Date.now();
+  return s;
+}
+
+// Accès réservé (menu caché des Options) : seul le propriétaire du jeu connaît le code de 15 caractères.
+// Seule son empreinte est dans le jeu (le code lui-même n'y est écrit nulle part).
+export const ACCESS_HASH = '1t2pqfhqutfjy';
+export function accessHash(code) {
+  let h = String(code || '').trim().toUpperCase();
+  for (let i = 0; i < 2000; i++) h = sign('acc|' + i + '|' + h);
+  return h;
+}

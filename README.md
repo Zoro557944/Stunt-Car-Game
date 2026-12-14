@@ -22,6 +22,9 @@ La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans
 
 ## 🔄 Mises à jour
 
+**Menu réservé** : 5 appuis rapides sur le numéro de version en bas des Options, puis le code d'accès de
+15 caractères (connu seulement du propriétaire ; seule son empreinte est dans le jeu) : copier / charger une partie.
+
 **Sauvegarde protégée** : chaque copie est signée (modifiée à la main = refusée) et la partie n'est pas accessible
 depuis la console du navigateur sur le site.
 
@@ -87,7 +90,8 @@ Sur mobile/tablette, des boutons tactiles apparaissent automatiquement.
 ## 🏁 Course (ville)
 
 - Départ : le **rond jaune** avec la pancarte « COURSE », sur le trottoir de la rue est (près de la route est) (ou **Course 🏁** dans la carte, qui place juste devant).
-- Pendant la course : flèches jaunes au sol et panneaux « tout droit » aux carrefours (pas de murs).
+- Pendant la course : glissières métalliques des deux côtés du circuit (comme sur l'autoroute), flèches jaunes
+  au sol et panneaux « tout droit » aux carrefours. Hors course, glissières et flèches disparaissent.
 - On choisit la difficulté, puis compte à rebours **5 → 0** avec 5 feux rouges qui passent au vert : GO !
 - **Un tour de 5 km** contre 3 pilotes (voitures « fantômes », sans collision) : départ rue est, rue sud,
   rue x = -70, route nord, aéroport, tronçon d'autoroute (nord et est), Stunt Park, retour en ville

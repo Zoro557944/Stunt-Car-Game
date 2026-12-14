@@ -109,6 +109,10 @@ export function cullTrees(px, pz, radius) {
     }
     mesh.count = k;
     S.shown = k;
+    // les arbres affichés ont changé : la zone de dessin est recalculée (sinon le groupe d'arbres pouvait être
+    // considéré hors écran et devenir invisible alors que les troncs bloquent toujours la voiture)
+    mesh.boundingSphere = null;
+    mesh.boundingBox = null;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }

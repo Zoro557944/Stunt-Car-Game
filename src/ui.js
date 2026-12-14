@@ -1,3 +1,5 @@
+import { exportCode, importCode, accessHash, ACCESS_HASH } from './save.js';
+import { BUILD_ID } from './version.js';
 // Interface : HUD, compteur, minicarte, menus (garage, quêtes, carte, options).
 import { CARS, PAINTS, CREDITS } from './cars.js';
 import { DAILY_BONUS } from './quests.js';
@@ -564,7 +566,9 @@ export class UI {
       <details class="credits"><summary>Crédits des modèles 3D (CC-BY 4.0)</summary>
         <ul>${CREDITS.map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.title}</a> — ${c.author}</li>`).join('')}</ul>
         <p class="muted">Modèles sous licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC-BY 4.0</a>, adaptés pour le jeu (orientation, échelle, roues séparées, compression).</p>
-      </details>`;
+      </details>
+      <div id="opt-foot" style="margin-top:22px;text-align:right;font-size:11px;opacity:.3;user-select:none;-webkit-user-select:none;cursor:default">v ${String(BUILD_ID).slice(-6)}</div>
+      <div id="adm" style="display:none;margin-top:8px"></div>`;
     root.querySelector('#opt-vol').addEventListener('input', (e) => {
       st.volume = parseFloat(e.target.value);
       g.audio.setVolume(st.volume);
@@ -575,6 +579,95 @@ export class UI {
     });
     root.querySelector('#opt-reset').addEventListener('click', () => {
       if (confirm('Effacer toute ta progression (argent, voitures, quêtes) ?')) g.resetProgress();
+    });
+    this.setupAdmin(root);
+  }
+
+  // Menu réservé (caché) : 5 appuis rapides sur le numéro de version en bas des Options, puis le code d'accès
+  // de 15 caractères. Il permet de copier le code de sa partie et de charger une partie.
+  setupAdmin(root) {
+    const g = this.game;
+    const foot = root.querySelector('#opt-foot');
+    const box = root.querySelector('#adm');
+    const field = 'flex:1;min-width:200px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font-size:16px';
+    const showTools = () => {
+      box.style.display = 'block';
+      box.innerHTML = `<h3>🔑 Sauvegarde (accès réservé)</h3>
+        <div class="opts">
+          <button class="btn" id="adm-copy">Copier le code de ma partie</button>
+          <input id="adm-code" placeholder="Colle ici un code de partie (SCG2-…)" style="${field}">
+          <button class="btn ghost" id="adm-load">Charger ce code</button>
+          <span id="adm-msg" class="muted"></span>
+        </div>`;
+      const msg = box.querySelector('#adm-msg');
+      box.querySelector('#adm-copy').addEventListener('click', async () => {
+        const code = exportCode(g.save);
+        const input = box.querySelector('#adm-code');
+        try {
+          await navigator.clipboard.writeText(code);
+          msg.textContent = '✔ Code copié';
+        } catch (e) {
+          input.value = code;
+          input.select();
+          msg.textContent = 'Code affiché dans la case : copie-le à la main.';
+        }
+      });
+      box.querySelector('#adm-load').addEventListener('click', () => {
+        try {
+          const s = importCode(box.querySelector('#adm-code').value);
+          if (!confirm(`Charger cette partie (${fmt(s.money)} $, ${s.owned.length} voiture(s)) ? La partie actuelle sera remplacée.`)) return;
+          g.loadFromCode(s);
+          msg.textContent = '✔ Partie chargée, redémarrage…';
+        } catch (e) {
+          msg.textContent = '✖ ' + ((e && e.message && !/JSON|atob|decode|character/i.test(e.message) && e.message) || 'Code invalide') + '.';
+        }
+      });
+    };
+    if (this.adminOk) return showTools(); // déjà déverrouillé pendant cette visite
+    const openKey = () => {
+      if (box.style.display === 'block') return;
+      box.style.display = 'block';
+      box.innerHTML = `<div class="opts"><input id="adm-key" type="password" maxlength="15" autocomplete="off" placeholder="Code d'accès" style="${field}">
+        <button class="btn ghost" id="adm-ok">OK</button><span id="adm-kmsg" class="muted"></span></div>`;
+      const key = box.querySelector('#adm-key');
+      const kmsg = box.querySelector('#adm-kmsg');
+      const tryKey = () => {
+        if (Date.now() < (this.adminLock || 0)) {
+          kmsg.textContent = 'Trop d\'essais, réessaie dans une minute.';
+          return;
+        }
+        if (accessHash(key.value) === ACCESS_HASH) {
+          this.adminOk = true;
+          showTools();
+          return;
+        }
+        this.adminFails = (this.adminFails || 0) + 1;
+        if (this.adminFails >= 5) {
+          this.adminFails = 0;
+          this.adminLock = Date.now() + 60000;
+        }
+        kmsg.textContent = '✖';
+        key.value = '';
+      };
+      box.querySelector('#adm-ok').addEventListener('click', tryKey);
+      key.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') tryKey();
+      });
+      key.focus();
+    };
+    if (this.admKeyOpen) openKey(); // le menu a été redessiné : on garde le champ ouvert
+    // le compteur d'appuis est gardé hors du menu (les Options peuvent être redessinées entre deux appuis)
+    foot.addEventListener('click', () => {
+      const now = Date.now();
+      if (!this.admTaps || now - this.admT0 > 4000) {
+        this.admTaps = 0;
+        this.admT0 = now;
+      }
+      if (++this.admTaps < 5) return;
+      this.admTaps = 0;
+      this.admKeyOpen = true;
+      openKey();
     });
   }
 }

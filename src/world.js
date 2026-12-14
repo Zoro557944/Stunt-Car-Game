@@ -699,6 +699,11 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   // quelques bosses de terre dans le parc et les collines
   for (const [x, z, r, h] of [[-50, 10, 5, 1.1], [50, -10, 5, 1.2], [10, 52, 4, 0.9], [-12, -52, 4, 0.9]]) dirtMound(x, z, r, h);
   for (const [x, z, r, h] of [[-120, 820, 9, 2.4], [100, 840, 8, 2], [20, 950, 10, 2.8], [-300, 700, 7, 1.8], [300, 700, 8, 2.2]]) dirtMound(x, z, r, h);
+  // beaucoup moins d'arbres dans la campagne : on n'en garde qu'un sur 4 (les autres ne sont ni dessinés ni
+  // solides ; ils restent dans la liste pour que le reste de la carte soit tiré au sort pareil)
+  treePos.forEach((t, k) => {
+    if (k % 4) t.gone = true;
+  });
   // arbres du parc
   for (let k = 0; k < 18; k++) {
     const a = (k / 18) * Math.PI * 2;
@@ -722,8 +727,10 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
       }
     }
   }
-  // collisions des troncs
-  for (const [x, z, sc] of treePos) {
+  // collisions des troncs (arbres gardés seulement)
+  for (const t of treePos) {
+    if (t.gone) continue;
+    const [x, z, sc] = t;
     const b = new CANNON.Body({ mass: 0, material: groundMat });
     b.addShape(new CANNON.Box(new CANNON.Vec3(0.45 * sc, 3, 0.45 * sc)));
     b.position.set(x, 3, z);
@@ -731,7 +738,7 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
     world.addBody(b);
   }
   placeTrees(scene, treePos, rnd);
-  B.trees = treePos;
+  B.trees = treePos.filter((t) => !t.gone);
 
   // Montagnes (moins nombreuses, en relief, avec roche et neige)
   buildMountains(scene, rnd, [

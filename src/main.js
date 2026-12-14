@@ -609,6 +609,15 @@ class Game {
     location.reload();
   }
 
+  // remplace la partie par celle d'un code de sauvegarde (menu réservé, voir Options)
+  loadFromCode(save) {
+    this.noSave = false;
+    this.save = save;
+    writeSave(save);
+    this.noSave = true;
+    setTimeout(() => location.reload(), 300);
+  }
+
   writeSaveNow() {
     writeSave(this.save);
   }
