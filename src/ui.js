@@ -590,15 +590,25 @@ export class UI {
     const foot = root.querySelector('#opt-foot');
     const box = root.querySelector('#adm');
     const field = 'flex:1;min-width:200px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font-size:16px';
+    // petite croix : referme le menu caché (il faudra retaper le code pour le rouvrir)
+    const closeBtn = '<button class="btn ghost" id="adm-x" title="Fermer" style="float:right;padding:2px 10px;font-size:16px;line-height:1.4">✕</button>';
+    const bindClose = () =>
+      box.querySelector('#adm-x').addEventListener('click', () => {
+        this.adminOk = false;
+        this.admKeyOpen = false;
+        box.style.display = 'none';
+        box.innerHTML = '';
+      });
     const showTools = () => {
       box.style.display = 'block';
-      box.innerHTML = `<h3>🔑 Sauvegarde (accès réservé)</h3>
+      box.innerHTML = `${closeBtn}<h3>🔑 Sauvegarde (accès réservé)</h3>
         <div class="opts">
           <button class="btn" id="adm-copy">Copier le code de ma partie</button>
           <input id="adm-code" placeholder="Colle ici un code de partie (SCG2-…)" style="${field}">
           <button class="btn ghost" id="adm-load">Charger ce code</button>
           <span id="adm-msg" class="muted"></span>
         </div>`;
+      bindClose();
       const msg = box.querySelector('#adm-msg');
       box.querySelector('#adm-copy').addEventListener('click', async () => {
         const code = exportCode(g.save);
@@ -627,7 +637,7 @@ export class UI {
     const openKey = () => {
       if (box.style.display === 'block') return;
       box.style.display = 'block';
-      box.innerHTML = `<div class="opts"><input id="adm-key" type="password" maxlength="15" autocomplete="off" placeholder="Code d'accès" style="${field}">
+      box.innerHTML = `${closeBtn}<div class="opts"><input id="adm-key" type="password" maxlength="15" autocomplete="off" placeholder="Code d'accès" style="${field}">
         <button class="btn ghost" id="adm-ok">OK</button><span id="adm-kmsg" class="muted"></span></div>`;
       const key = box.querySelector('#adm-key');
       const kmsg = box.querySelector('#adm-kmsg');
@@ -649,6 +659,7 @@ export class UI {
         kmsg.textContent = '✖';
         key.value = '';
       };
+      bindClose();
       box.querySelector('#adm-ok').addEventListener('click', tryKey);
       key.addEventListener('keydown', (e) => {
         e.stopPropagation();
