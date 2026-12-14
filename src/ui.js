@@ -567,7 +567,7 @@ export class UI {
         <ul>${CREDITS.map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.title}</a> — ${c.author}</li>`).join('')}</ul>
         <p class="muted">Modèles sous licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC-BY 4.0</a>, adaptés pour le jeu (orientation, échelle, roues séparées, compression).</p>
       </details>
-      <div id="opt-foot" style="margin-top:22px;text-align:right;font-size:11px;opacity:.3;user-select:none;-webkit-user-select:none;cursor:default">v ${String(BUILD_ID).slice(-6)}</div>
+      <div id="opt-foot" style="margin-top:22px;text-align:left;font-size:11px;opacity:.3;user-select:none;-webkit-user-select:none;cursor:default">v ${String(BUILD_ID).slice(-6)}</div>
       <div id="adm" style="display:none;margin-top:8px"></div>`;
     root.querySelector('#opt-vol').addEventListener('input', (e) => {
       st.volume = parseFloat(e.target.value);
