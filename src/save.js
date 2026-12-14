@@ -405,12 +405,47 @@ export function exportCode(save) {
     w.eg((mx.air || 0) * 10);
   } else w.u(0, 1);
   const bits = w.b;
-  return toB64(bits + BigInt(sig30(bits)).toString(2).padStart(30, '0'));
+  return toB62(bits + BigInt(sig30(bits)).toString(2).padStart(30, '0'));
+}
+
+// lettres et chiffres seulement (pas de tiret ni de tiret du bas : facile à taper sur téléphone)
+const B62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+function toB62(bits) {
+  let v = BigInt('0b1' + bits); // un 1 devant pour garder les zéros du début
+  let out = '';
+  while (v > 0n) {
+    out = B62[Number(v % 62n)] + out;
+    v /= 62n;
+  }
+  return out;
+}
+function fromB62(str) {
+  let v = 0n;
+  for (const ch of str) {
+    const d = B62.indexOf(ch);
+    if (d < 0) throw new Error('Code invalide');
+    v = v * 62n + BigInt(d);
+  }
+  const b = v.toString(2);
+  if (b[0] !== '1') throw new Error('Code invalide');
+  return b.slice(1);
 }
 
 function importCompact(code) {
+  // codes actuels (lettres et chiffres) ; les codes de la version d'avant (avec - et _) marchent encore
+  try {
+    return readCompact(fromB62(code));
+  } catch (e) {
+    try {
+      return readCompact(fromB64(code));
+    } catch (e2) {
+      throw e;
+    }
+  }
+}
+
+function readCompact(all) {
   const { groups, byKey, roofIds, brands } = questInfo();
-  const all = fromB64(code);
   const r = new BitR(all);
   if (r.u(3) !== CODE_V) throw new Error('Code invalide');
   const s = defaultSave();

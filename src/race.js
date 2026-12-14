@@ -17,9 +17,9 @@ export const RACE_PRIZES = [4000, 2400, 1600]; // normal (facile -15 %, difficil
 export const RACE_LEVELS = {
   // facile = ancien normal, normal = un peu plus facile que l'ancien difficile, difficile = un peu au-dessus
   // (vitesse max toujours plafonnée à celle de la voiture du joueur : top <= 1)
-  easy: { name: 'Facile', gain: 0.85, top: 0.97, acc: 1.2, lat: 1.05, band: 1 },
-  normal: { name: 'Normal', gain: 1, top: 1, acc: 1.36, lat: 1.13, band: 1.2 },
-  hard: { name: 'Difficile', gain: 1.15, top: 1, acc: 1.68, lat: 1.27, band: 1.52 },
+  easy: { name: 'Facile', gain: 0.85, top: 0.98, acc: 1.25, lat: 1.07, band: 1.05 },
+  normal: { name: 'Normal', gain: 1, top: 1, acc: 1.42, lat: 1.16, band: 1.28 },
+  hard: { name: 'Difficile', gain: 1.15, top: 1, acc: 1.78, lat: 1.31, band: 1.62 },
 };
 export const racePrize = (place, lv) => Math.round(((RACE_PRIZES[place] || 0) * RACE_LEVELS[lv].gain) / 10) * 10;
 const START = RACE_START; // ligne de départ / d'arrivée (rue est, vers le nord)
