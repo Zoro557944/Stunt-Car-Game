@@ -5,7 +5,8 @@
 //   nouveaux réglages ou statistiques (les valeurs manquantes sont complétées, rien n'est effacé) ;
 // - code de sauvegarde à copier / coller (Options) pour changer d'appareil ou de navigateur.
 import { newStats } from './quests.js';
-import { CARS } from './cars.js';
+import { CARS, PAINTS } from './cars.js';
+import { buildQuests, ensureDaily } from './quests.js';
 
 const KEY = 'stuntcar_save_v1'; // nom inchangé : les parties existantes sont reprises telles quelles
 const BACKUP = 'stuntcar_save_backup';
@@ -245,7 +246,263 @@ function unb64(str) {
   return new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
 }
 
+// ---- Code de partie compact (≈ 60 à 200 caractères) : toute la partie, signée ----
+// argent, voitures, voiture choisie, peintures, étoiles, quêtes terminées, statistiques (au mètre / dixième
+// de seconde près), toits, zones, distances par marque, quêtes du jour en cours. Les réglages restent ceux
+// de l'appareil. Chaque nombre prend juste la place dont il a besoin (codage Exp-Golomb).
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const CODE_V = 2;
+const N_STARS = 40; // étoiles de la carte
+const N_CARS = 24; // place pour de futures voitures
+const ZONE_IDS = ['park', 'city', 'airport', 'stunt', 'dirt', 'hills', 'bowl', 'country'];
+const FREE_GROUPS = ['roof', 'zone', 'brand', 'z']; // quêtes indépendantes (les autres sont des paliers)
+// statistiques numériques : [clé, échelle]
+const STAT_Q = [
+  ['totalDist', 0.1], ['maxSpeed', 1], ['maxAir', 10], ['totalAir', 10], ['maxJumpDist', 1], ['jumps', 1],
+  ['maxHeight', 1], ['flips', 1], ['rolls', 1], ['spins', 1], ['cleanLandings', 1], ['roofLandings', 1],
+  ['driftTotal', 1], ['maxDrift', 1], ['moneyEarned', 1], ['nitroTime', 1], ['maxFlipsOne', 1], ['maxRollsOne', 1],
+  ['maxTricksOne', 1], ['crashes', 1],
+];
+let QINFO = null;
+function questInfo() {
+  if (QINFO) return QINFO;
+  const qs = buildQuests();
+  const groups = [];
+  const byKey = new Map();
+  for (const q of qs) {
+    const k = q.id.replace(/_[^_]*$/, '');
+    if (!byKey.has(k)) {
+      byKey.set(k, []);
+      groups.push(k);
+    }
+    byKey.get(k).push(q.id);
+  }
+  const roofIds = qs.filter((q) => q.id.startsWith('roof_')).map((q) => q.id.slice(5));
+  const brands = [...new Set(CARS.map((c) => c.brand))];
+  return (QINFO = { groups, byKey, roofIds, brands });
+}
+const DAY0 = Date.UTC(2026, 0, 1);
+const dayNum = (key) => Math.round((Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10)) - DAY0) / 864e5);
+const dayKey = (n) => new Date(DAY0 + n * 864e5).toISOString().slice(0, 10);
+
+class BitW {
+  constructor() {
+    this.b = '';
+  }
+  u(v, n) {
+    this.b += BigInt(Math.max(0, Math.floor(Number(v) || 0))).toString(2).padStart(n, '0').slice(-n);
+  }
+  big(v, n) {
+    this.b += v.toString(2).padStart(n, '0').slice(-n);
+  }
+  eg(v) {
+    // Exp-Golomb : petits nombres = peu de bits
+    const x = BigInt(Math.max(0, Math.round(Number(v) || 0))) + 1n;
+    const s = x.toString(2);
+    this.b += '0'.repeat(s.length - 1) + s;
+  }
+}
+class BitR {
+  constructor(b) {
+    this.b = b;
+    this.p = 0;
+  }
+  need(n) {
+    if (this.p + n > this.b.length) throw new Error('Code invalide');
+  }
+  big(n) {
+    this.need(n);
+    const v = n ? BigInt('0b' + this.b.slice(this.p, this.p + n)) : 0n;
+    this.p += n;
+    return v;
+  }
+  u(n) {
+    return Number(this.big(n));
+  }
+  eg() {
+    let z = 0;
+    while (this.b[this.p] === '0') {
+      z++;
+      this.p++;
+      if (z > 60) throw new Error('Code invalide');
+    }
+    return Number(this.big(z + 1) - 1n);
+  }
+}
+function toB64(bits) {
+  while (bits.length % 6) bits += '0';
+  let out = '';
+  for (let i = 0; i < bits.length; i += 6) out += B64[parseInt(bits.slice(i, i + 6), 2)];
+  return out;
+}
+function fromB64(str) {
+  let bits = '';
+  for (const ch of str) {
+    const v = B64.indexOf(ch);
+    if (v < 0) throw new Error('Code invalide');
+    bits += v.toString(2).padStart(6, '0');
+  }
+  return bits;
+}
+const sig30 = (bits) => parseInt(sign('code|' + bits).slice(0, 6), 36) % 2 ** 30;
+const bitsFor = (n) => Math.ceil(Math.log2(n + 1));
+
 export function exportCode(save) {
+  const { groups, byKey, roofIds, brands } = questInfo();
+  const S = save.stats || {};
+  const w = new BitW();
+  w.u(CODE_V, 3);
+  w.eg(save.money);
+  w.u(CARS.reduce((m, c, i) => (save.owned.includes(c.id) ? m | (1 << i) : m), 0), N_CARS);
+  w.u(Math.max(0, CARS.findIndex((c) => c.id === save.current)), 5);
+  let st = 0n;
+  for (let i = 0; i < N_STARS; i++) if (save.starsFound[i]) st |= 1n << BigInt(i);
+  w.big(st, N_STARS);
+  // quêtes : paliers = nombre fait par série ; indépendantes = une case chacune
+  for (const g of groups) {
+    const ids = byKey.get(g);
+    if (FREE_GROUPS.includes(g)) for (const id of ids) w.u(save.questsDone[id] ? 1 : 0, 1);
+    else w.u(ids.filter((id) => save.questsDone[id]).length, bitsFor(ids.length));
+  }
+  // peintures : liste courte ou toutes les voitures, le plus court des deux
+  const pal = CARS.map((c) => (save.owned.includes(c.id) ? PAINTS.indexOf(String(save.colors[c.id] || '').toLowerCase()) + 1 : 0));
+  const used = pal.map((k, i) => [i, k]).filter(([, k]) => k > 0);
+  const denseBits = bitsFor(17 ** CARS.length - 1);
+  if (5 + used.length * 9 <= denseBits) {
+    w.u(0, 1);
+    w.u(used.length, 5);
+    for (const [i, k] of used) {
+      w.u(i, 5);
+      w.u(k - 1, 4);
+    }
+  } else {
+    w.u(1, 1);
+    let v = 0n;
+    for (let i = CARS.length - 1; i >= 0; i--) v = v * 17n + BigInt(pal[i]);
+    w.big(v, denseBits);
+  }
+  for (const [k, sc] of STAT_Q) w.eg((S[k] || 0) * sc);
+  for (const id of roofIds) w.eg((S.roofs || {})[id] || 0);
+  for (const z of ZONE_IDS) w.u((S.zones || {})[z] ? 1 : 0, 1);
+  for (const z of ZONE_IDS) w.eg((S.zoneMaxSpeed || {})[z] || 0);
+  for (const z of ZONE_IDS) w.eg(((S.zoneMaxAir || {})[z] || 0) * 10);
+  for (const z of ZONE_IDS) w.eg((S.zoneJumps || {})[z] || 0);
+  for (const b of brands) w.eg(((S.brandDist || {})[b] || 0) / 100);
+  // quêtes du jour en cours
+  const D = save.daily;
+  if (D && D.date && Array.isArray(D.ids)) {
+    w.u(1, 1);
+    w.eg(Math.max(0, dayNum(D.date)));
+    for (const id of D.ids) w.u(D.done && D.done[id] ? 1 : 0, 1);
+    w.u(D.bonus ? 1 : 0, 1);
+    const base = D.base || {};
+    w.eg(Math.max(0, (S.totalDist || 0) - (base.totalDist ?? S.totalDist ?? 0)) / 10);
+    w.eg(Math.max(0, (S.totalAir || 0) - (base.totalAir ?? S.totalAir ?? 0)) * 10);
+    const mx = D.max || {};
+    w.eg(mx.speed || 0);
+    w.eg(mx.jumpDist || 0);
+    w.eg(mx.height || 0);
+    w.eg((mx.air || 0) * 10);
+  } else w.u(0, 1);
+  const bits = w.b;
+  return toB64(bits + BigInt(sig30(bits)).toString(2).padStart(30, '0'));
+}
+
+function importCompact(code) {
+  const { groups, byKey, roofIds, brands } = questInfo();
+  const all = fromB64(code);
+  const r = new BitR(all);
+  if (r.u(3) !== CODE_V) throw new Error('Code invalide');
+  const s = defaultSave();
+  const S = s.stats;
+  s.money = r.eg();
+  const owned = r.u(N_CARS);
+  const cur = r.u(5);
+  const st = r.big(N_STARS);
+  const qdone = [];
+  for (const g of groups) {
+    const ids = byKey.get(g);
+    if (FREE_GROUPS.includes(g)) for (const id of ids) r.u(1) && qdone.push(id);
+    else qdone.push(...ids.slice(0, r.u(bitsFor(ids.length))));
+  }
+  const pal = new Array(CARS.length).fill(0);
+  if (r.u(1) === 0) {
+    const n = r.u(5);
+    for (let k = 0; k < n; k++) {
+      const i = r.u(5);
+      pal[i] = r.u(4) + 1;
+    }
+  } else {
+    let v = r.big(bitsFor(17 ** CARS.length - 1));
+    for (let i = 0; i < CARS.length; i++) {
+      pal[i] = Number(v % 17n);
+      v /= 17n;
+    }
+  }
+  for (const [k, sc] of STAT_Q) S[k] = r.eg() / sc;
+  for (const id of roofIds) {
+    const v = r.eg();
+    if (v) S.roofs[id] = v;
+  }
+  for (const z of ZONE_IDS) if (r.u(1)) S.zones[z] = true;
+  for (const z of ZONE_IDS) {
+    const v = r.eg();
+    if (v) S.zoneMaxSpeed[z] = v;
+  }
+  for (const z of ZONE_IDS) {
+    const v = r.eg() / 10;
+    if (v) S.zoneMaxAir[z] = v;
+  }
+  for (const z of ZONE_IDS) {
+    const v = r.eg();
+    if (v) S.zoneJumps[z] = v;
+  }
+  for (const b of brands) {
+    const v = r.eg() * 100;
+    if (v) S.brandDist[b] = v;
+  }
+  let daily = null;
+  if (r.u(1)) {
+    const date = dayKey(r.eg());
+    const tmp = { stats: S, daily: null };
+    ensureDaily(tmp, date);
+    const D = tmp.daily;
+    for (const id of D.ids) if (r.u(1)) D.done[id] = true;
+    D.bonus = !!r.u(1);
+    const dDist = r.eg() * 10;
+    const dAir = r.eg() / 10;
+    if ('totalDist' in D.base) D.base.totalDist = Math.max(0, S.totalDist - dDist);
+    if ('totalAir' in D.base) D.base.totalAir = Math.max(0, S.totalAir - dAir);
+    const sp = r.eg();
+    const jd = r.eg();
+    const h = r.eg();
+    const air = r.eg() / 10;
+    D.max = {};
+    if (sp) D.max.speed = sp;
+    if (jd) D.max.jumpDist = jd;
+    if (h) D.max.height = h;
+    if (air) D.max.air = air;
+    daily = D;
+  }
+  const body = all.slice(0, r.p);
+  if (r.u(30) !== sig30(body)) throw new Error('Code invalide ou modifié');
+  // reste du code : seulement les bits de remplissage (zéros)
+  if (/1/.test(all.slice(r.p))) throw new Error('Code invalide ou modifié');
+  s.owned = CARS.filter((c, i) => owned & (1 << i)).map((c) => c.id);
+  if (!s.owned.includes('cayman')) s.owned.unshift('cayman');
+  s.ownedAll = [...s.owned];
+  s.current = CARS[cur] && s.owned.includes(CARS[cur].id) ? CARS[cur].id : s.owned[0];
+  for (let i = 0; i < N_STARS; i++) if ((st >> BigInt(i)) & 1n) s.starsFound[i] = true;
+  S.stars = Object.keys(s.starsFound).length;
+  for (const id of qdone) s.questsDone[id] = true;
+  pal.forEach((k, i) => {
+    if (k > 0 && CARS[i] && PAINTS[k - 1]) s.colors[CARS[i].id] = PAINTS[k - 1];
+  });
+  if (daily) s.daily = daily;
+  return s;
+}
+
+export function exportCodeLong(save) {
   const data = { ...save, savedAt: Date.now() };
   delete data.usedCodes;
   const body = b64(JSON.stringify(data));
@@ -255,6 +512,12 @@ export function exportCode(save) {
 // Vérifie un code (signature) et renvoie la partie à charger
 export function importCode(code) {
   const c = String(code || '').trim().replace(/\s+/g, '');
+  if (!c.startsWith('SCG')) {
+    // code compact
+    const s = importCompact(c);
+    s.savedAt = Date.now();
+    return s;
+  }
   if (c.startsWith('SCG1-')) throw new Error('Ancien code : plus valable');
   if (!c.startsWith('SCG2-')) throw new Error('Code invalide');
   const dot = c.lastIndexOf('.');

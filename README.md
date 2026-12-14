@@ -23,7 +23,7 @@ La progression (argent, voitures, quêtes) est sauvegardée automatiquement dans
 ## 🔄 Mises à jour
 
 **Menu réservé** : 5 appuis rapides sur le numéro de version en bas des Options, puis le code d'accès de
-15 caractères (connu seulement du propriétaire ; seule son empreinte est dans le jeu) : copier / charger une partie.
+15 caractères (connu seulement du propriétaire ; seule son empreinte est dans le jeu) : copier / charger une partie (code compact de 60 à 200 caractères environ, toute la partie, signé).
 
 **Sauvegarde protégée** : chaque copie est signée (modifiée à la main = refusée) et la partie n'est pas accessible
 depuis la console du navigateur sur le site.

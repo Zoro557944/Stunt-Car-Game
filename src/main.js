@@ -611,6 +611,7 @@ class Game {
 
   // remplace la partie par celle d'un code de sauvegarde (menu réservé, voir Options)
   loadFromCode(save) {
+    save.settings = { ...this.save.settings }; // réglages de cet appareil gardés (qualité, son, caméra)
     this.noSave = false;
     this.save = save;
     writeSave(save);

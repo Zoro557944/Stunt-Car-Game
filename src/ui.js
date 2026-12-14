@@ -604,7 +604,7 @@ export class UI {
       box.innerHTML = `${closeBtn}<h3>🔑 Sauvegarde (accès réservé)</h3>
         <div class="opts">
           <button class="btn" id="adm-copy">Copier le code de ma partie</button>
-          <input id="adm-code" placeholder="Colle ici un code de partie (SCG2-…)" style="${field}">
+          <input id="adm-code" placeholder="Colle ici un code de partie" style="${field}">
           <button class="btn ghost" id="adm-load">Charger ce code</button>
           <span id="adm-msg" class="muted"></span>
         </div>`;
