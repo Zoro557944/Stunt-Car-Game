@@ -15,11 +15,12 @@ export const RACE_LAPS = 1; // un seul grand tour : ville + autoroute (voir race
 export const RACE_PRIZES = [4000, 2400, 1600]; // normal (facile -15 %, difficile +15 %)
 // difficulté : gains et niveau des adversaires (vitesse max, accélération, vitesse en virage, rattrapage)
 export const RACE_LEVELS = {
-  // facile = ancien normal, normal = un peu plus facile que l'ancien difficile, difficile = un peu au-dessus
+  // les adversaires coupent les virages (trajectoire de course) ; brake = freinage (facile tôt, difficile très tard)
+  // lat est plus bas qu'avant car la trajectoire coupée donne déjà des virages plus larges
   // (vitesse max toujours plafonnée à celle de la voiture du joueur : top <= 1)
-  easy: { name: 'Facile', gain: 0.85, top: 0.98, acc: 1.25, lat: 1.07, band: 1.05 },
-  normal: { name: 'Normal', gain: 1, top: 1, acc: 1.42, lat: 1.16, band: 1.28 },
-  hard: { name: 'Difficile', gain: 1.15, top: 1, acc: 1.78, lat: 1.31, band: 1.62 },
+  easy: { name: 'Facile', gain: 0.85, top: 0.98, acc: 1.02, lat: 0.65, band: 1.0, brake: 8 },
+  normal: { name: 'Normal', gain: 1, top: 1, acc: 1.18, lat: 0.76, band: 1.2, brake: 11 },
+  hard: { name: 'Difficile', gain: 1.15, top: 1, acc: 1.4, lat: 0.84, band: 1.5, brake: 14 },
 };
 export const racePrize = (place, lv) => Math.round(((RACE_PRIZES[place] || 0) * RACE_LEVELS[lv].gain) / 10) * 10;
 const START = RACE_START; // ligne de départ / d'arrivée (rue est, vers le nord)
@@ -37,9 +38,9 @@ const OPENINGS = [
   [-78, 170], [-62, 170], [-78, 70], [-62, 70], [-78, -70], [-62, -70], [-78, -170], [-62, -170],
 ]
 const BOTS = [
-  { name: 'Léo', car: 'r8', color: null, s: -4, lane: -3.2, k: 0.95 },
-  { name: 'Sacha', car: 'huracan', color: '#1d6bff', s: -4, lane: 3.2, k: 0.975 },
-  { name: 'Nina', car: 'f488', color: '#c40018', s: -14, lane: -3.2, k: 1 },
+  { name: 'Léo', car: 'r8', color: null, s: -4, lane: -3.2, k: 0.95, spread: -1.2 },
+  { name: 'Sacha', car: 'huracan', color: '#1d6bff', s: -4, lane: 3.2, k: 0.975, spread: 1.2 },
+  { name: 'Nina', car: 'f488', color: '#c40018', s: -14, lane: -3.2, k: 1, spread: 0 },
 ];
 const ORD = ['1er', '2e', '3e', '4e'];
 
@@ -51,6 +52,7 @@ export class Race {
   constructor(game) {
     this.game = game;
     this.path = buildRacePath(2);
+    this.buildRacingLine();
     this.state = 'idle'; // idle | count | run | done
     this.block = false; // il faut quitter la grille avant de relancer une course
     this.still = 0;
@@ -72,6 +74,101 @@ export class Race {
     const a = P[i];
     const b = P[j];
     return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx + (b.tx - a.tx) * t, tz: a.tz + (b.tz - a.tz) * t, i };
+  }
+
+  // Trajectoire de course des adversaires : entre les barrières (±8 m), ils coupent les virages au plus court
+  // (corde, trottoirs compris) pour aller le plus vite possible. Lissage itératif de la ligne (courbure minimale).
+  buildRacingLine() {
+    const { P, n, step } = this.path;
+    const W = 6.3; // barrière à 8 m - demi-largeur de voiture - marge
+    const nx = (i) => -P[i].tz;
+    const nz = (i) => P[i].tx;
+    // calcul sur une grille de 10 m : on cherche les décalages qui rendent la ligne la plus « ronde » possible
+    // (somme des courbures au carré minimale), en restant entre les barrières
+    const S = 5;
+    const m = Math.floor(n / S);
+    const C = [];
+    for (let k = 0; k < m; k++) C.push(P[k * S]);
+    const oc = new Float64Array(m);
+    const qx = new Float64Array(m);
+    const qz = new Float64Array(m);
+    const Dx = new Float64Array(m);
+    const Dz = new Float64Array(m);
+    for (let it = 0; it < 4000; it++) {
+      for (let k = 0; k < m; k++) {
+        qx[k] = C[k].x - C[k].tz * oc[k];
+        qz[k] = C[k].z + C[k].tx * oc[k];
+      }
+      for (let k = 0; k < m; k++) {
+        const a = (k - 1 + m) % m;
+        const b = (k + 1) % m;
+        Dx[k] = qx[a] - 2 * qx[k] + qx[b];
+        Dz[k] = qz[a] - 2 * qz[k] + qz[b];
+      }
+      for (let k = 0; k < m; k++) {
+        const a = (k - 1 + m) % m;
+        const b = (k + 1) % m;
+        const gx = Dx[a] - 2 * Dx[k] + Dx[b];
+        const gz = Dz[a] - 2 * Dz[k] + Dz[b];
+        const g = gx * -C[k].tz + gz * C[k].tx;
+        oc[k] = Math.max(-W, Math.min(W, oc[k] - 0.05 * g));
+      }
+    }
+    // retour à la résolution de la route (2 m)
+    const o = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const f = i / S;
+      const k = Math.floor(f) % m;
+      const t = f - Math.floor(f);
+      o[i] = oc[k] + (oc[(k + 1) % m] - oc[k]) * t;
+    }
+    const Q = [];
+    for (let i = 0; i < n; i++) Q.push({ x: P[i].x + nx(i) * o[i], z: P[i].z + nz(i) * o[i], o: o[i] });
+    for (let i = 0; i < n; i++) {
+      const a = Q[(i - 1 + n) % n];
+      const b = Q[(i + 1) % n];
+      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      Q[i].tx = (b.x - a.x) / l;
+      Q[i].tz = (b.z - a.z) / l;
+      Q[i].r = l / (2 * step); // longueur de la ligne pour 1 m de route (< 1 dans les virages coupés)
+    }
+    for (let i = 0; i < n; i++) {
+      const a = Q[(i - 3 + n) % n];
+      const b = Q[(i + 3) % n];
+      const ang = Math.abs(Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz));
+      let len = 0;
+      for (let k = -3; k < 3; k++) {
+        const p = Q[(i + k + n) % n];
+        const q = Q[(i + k + 1 + n) % n];
+        len += Math.hypot(q.x - p.x, q.z - p.z);
+      }
+      const curv = ang / Math.max(len, 1e-3);
+      Q[i].vc = curv > 1e-4 ? Math.sqrt(1 / curv) : 999; // multiplié par sqrt(adhérence latérale)
+    }
+    this.line = Q;
+    this.lineW = W;
+  }
+
+  // point de la trajectoire de course à l'abscisse s (de la route), décalé de `spread` m
+  lineAt(s, spread = 0) {
+    const { L, step, n } = this.path;
+    const Q = this.line;
+    const ss = ((s % L) + L) % L;
+    const f = ss / step;
+    const i = Math.floor(f) % n;
+    const j = (i + 1) % n;
+    const t = f - Math.floor(f);
+    const a = Q[i];
+    const b = Q[j];
+    const P = this.path.P;
+    const o = Math.max(-this.lineW, Math.min(this.lineW, a.o + (b.o - a.o) * t + spread));
+    const cx = P[i].x + (P[j].x - P[i].x) * t;
+    const cz = P[i].z + (P[j].z - P[i].z) * t;
+    const tx = P[i].tx + (P[j].tx - P[i].tx) * t;
+    const tz = P[i].tz + (P[j].tz - P[i].tz) * t;
+    const lx = a.tx + (b.tx - a.tx) * t;
+    const lz = a.tz + (b.tz - a.tz) * t;
+    return { x: cx - tz * o, z: cz + tx * o, yaw: Math.atan2(-lx, -lz), r: a.r, i };
   }
 
   slot(s, lane) {
@@ -512,6 +609,8 @@ export class Race {
       acc: (3 + pw * 12) * LV.acc * m.k,
       lat: 8.5 * c.def.grip * LV.lat * m.k,
       band: LV.band,
+      brake: LV.brake,
+      spread: m.spread,
       lane: m.lane,
       done: false,
     }));
@@ -520,21 +619,31 @@ export class Race {
   }
 
   placeBots() {
-    for (const b of this.bots) {
-      const sl = this.slot(b.s, b.lane);
-      b.group.position.set(sl.x, this.rideY, sl.z);
-      b.group.rotation.set(0, sl.yaw, 0);
-    }
+    for (const b of this.bots) this.placeBot(b);
+  }
+
+  // sur la grille : sa file ; puis il rejoint la trajectoire de course (légèrement décalé selon le pilote)
+  placeBot(b) {
+    const k = Math.max(0, Math.min(1, (b.s + 14) / 70));
+    const g = this.slot(b.s, b.lane);
+    const l = this.lineAt(b.s, b.spread);
+    const x = g.x + (l.x - g.x) * k;
+    const z = g.z + (l.z - g.z) * k;
+    let dy = l.yaw - g.yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    b.group.position.set(x, this.rideY, z);
+    b.group.rotation.set(0, g.yaw + dy * k, 0);
   }
 
   // vitesse visée à l'abscisse s : freinage anticipé avant les virages
   target(b, s) {
     const { step } = this.path;
     let v = b.vmax;
-    const brake = 8;
+    const brake = b.brake; // facile : freine tôt ; difficile : freine très tard
     for (let d = 0; d < 420; d += step * 3) {
-      const P = this.path.P[this.at(s + d).i];
-      const lim = P.vc * Math.sqrt(b.lat); // v = sqrt(a_lat * rayon)
+      const P = this.line[this.at(s + d).i];
+      const lim = P.vc * Math.sqrt(b.lat); // v = sqrt(a_lat * rayon) sur la trajectoire de course
       const allowed = Math.sqrt(lim * lim + 2 * brake * d);
       if (allowed < v) v = allowed;
     }
@@ -648,16 +757,15 @@ export class Race {
         const gap = b.s - this.ps;
         const band = 1 - (Math.max(-450, Math.min(450, gap)) / 2200) * b.band;
         const tv = Math.min(b.vmax, this.target(b, b.s) * band); // jamais au-delà de la vitesse max du joueur
-        b.v += Math.max(-14 * dt, Math.min(b.acc * dt, tv - b.v));
+        b.v += Math.max(-(b.brake + 6) * dt, Math.min(b.acc * dt, tv - b.v));
       }
-      b.s += b.v * dt;
+      // la trajectoire coupée est plus courte que la route : on avance plus vite sur l'abscisse de la route
+      b.s += (b.v * dt) / Math.max(0.6, this.lineAt(b.s).r);
       if (!b.done && b.s >= total) {
         b.done = true;
         this.finished.push(b.name);
       }
-      const sl = this.slot(b.s, b.lane);
-      b.group.position.set(sl.x, this.rideY, sl.z);
-      b.group.rotation.set(0, sl.yaw, 0);
+      this.placeBot(b);
     }
     if (this.ps >= total) {
       this.finish(this.finished.length);
