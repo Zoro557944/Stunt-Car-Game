@@ -456,7 +456,7 @@ export class Race {
   buildRails(scene) {
     const { P } = this.path;
     const OFF = 8; // route de 14 m + 1 m
-    const WIDER = 1.5; // dans les virages, la barrière extérieure est reculée de 1,5 m (l'intérieure ne bouge pas)
+    const WIDER = 2; // dans les virages, la barrière extérieure est reculée de 2 m (l'intérieure ne bouge pas)
     const seg = 4; // morceaux de 8 m
     const n = P.length;
     // côté intérieur du virage proche (+1 / -1) et force du virage (0 en ligne droite, 1 dans un virage serré)
