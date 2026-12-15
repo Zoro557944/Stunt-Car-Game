@@ -545,7 +545,7 @@ export class Race {
       }
     }
     // visuel : une seule boîte instanciée (glissière + poteau)
-    const mat = new THREE.MeshStandardMaterial({ color: '#c9ced4', roughness: 0.35, metalness: 0.85 });
+    const mat = new THREE.MeshStandardMaterial({ color: '#d4141c', roughness: 0.45, metalness: 0.3 }); // glissières de course rouges
     const geo = new THREE.BoxGeometry(0.35, 0.85, 1);
     const mesh = new THREE.InstancedMesh(geo, mat, parts.length);
     const m4 = new THREE.Matrix4();
