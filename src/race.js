@@ -456,17 +456,37 @@ export class Race {
   buildRails(scene) {
     const { P } = this.path;
     const OFF = 8; // route de 14 m + 1 m
+    const WIDER = 1.5; // dans les virages, la barrière extérieure est reculée de 1,5 m (l'intérieure ne bouge pas)
     const seg = 4; // morceaux de 8 m
+    const n = P.length;
+    // côté intérieur du virage proche (+1 / -1) et force du virage (0 en ligne droite, 1 dans un virage serré)
+    const turn = P.map((p, i) => {
+      const a = P[(i - 8 + n) % n];
+      const b = P[(i + 8) % n];
+      return (b.tx - a.tx) * -p.tz + (b.tz - a.tz) * p.tx;
+    });
+    const off = (i, side) => {
+      // lissage sur ±12 m pour une barrière sans à-coups
+      let t = 0;
+      for (let k = -6; k <= 6; k += 2) t += turn[(i + k + n) % n];
+      t /= 7;
+      const w = Math.min(1, Math.abs(t) / 0.2);
+      const outside = Math.sign(t) !== side; // ce côté est à l'extérieur du virage
+      return OFF + (outside ? WIDER * w : 0);
+    };
     const parts = [];
-    for (let i = 0; i < P.length; i += seg) {
+    for (let i = 0; i < n; i += seg) {
+      const ib = (i + seg) % n;
       const a = P[i];
-      const b = P[(i + seg) % P.length];
+      const b = P[ib];
       if (Math.max(Math.abs(a.x), Math.abs(a.z), Math.abs(b.x), Math.abs(b.z)) > 1022) continue;
       for (const side of [-1, 1]) {
-        const ax = a.x - a.tz * OFF * side;
-        const az = a.z + a.tx * OFF * side;
-        const bx = b.x - b.tz * OFF * side;
-        const bz = b.z + b.tx * OFF * side;
+        const oa = off(i, side);
+        const ob = off(ib, side);
+        const ax = a.x - a.tz * oa * side;
+        const az = a.z + a.tx * oa * side;
+        const bx = b.x - b.tz * ob * side;
+        const bz = b.z + b.tx * ob * side;
         parts.push({ x: (ax + bx) / 2, z: (az + bz) / 2, len: Math.hypot(bx - ax, bz - az) + 0.6, yaw: Math.atan2(bx - ax, bz - az) });
       }
     }
