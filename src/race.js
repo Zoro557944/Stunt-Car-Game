@@ -1,7 +1,7 @@
 // Course : un tour de 5 km (ville, aéroport, tronçon d'autoroute, Stunt Park, retour en ville), contre 3 pilotes.
 // Départ : rouler sur le rond jaune (trottoir de la rue est, ou « Course 🏁 » dans la carte), choisir la
 // difficulté, puis compte à rebours 5 -> 0 avec 5 feux rouges qui passent au vert au départ.
-// Gains selon la place : 1er 4 500 $, 2e 2 700 $, 3e 1 800 $ (facile -25 %, normal, difficile +15 %).
+// Gains selon la place : 1er 5 000 $, 2e 3 000 $, 3e 2 000 $ (facile -25 %, normal, difficile +15 %).
 // Les adversaires ne dépassent jamais la vitesse max de la voiture du joueur. Ce sont des voitures
 // « fantômes » : elles ne bloquent pas et ne poussent pas le joueur.
 import * as THREE from 'three';
@@ -12,15 +12,16 @@ import { loadRealModel } from './realcar.js';
 import { RACE_START, RACE_WAYPOINTS, buildRacePath } from './raceroute.js';
 
 export const RACE_LAPS = 1; // un seul grand tour : ville + autoroute (voir raceroute.js)
-export const RACE_PRIZES = [4500, 2700, 1800]; // normal (facile -25 %, difficile +15 %)
+export const RACE_PRIZES = [5000, 3000, 2000]; // normal (facile -25 %, difficile +15 %)
 // difficulté : gains et niveau des adversaires (vitesse max, accélération, vitesse en virage, rattrapage)
 export const RACE_LEVELS = {
-  // les adversaires coupent les virages (trajectoire de course) ; brake = freinage (facile tôt, difficile très tard)
-  // lat est plus bas qu'avant car la trajectoire coupée donne déjà des virages plus larges
-  // (vitesse max toujours plafonnée à celle de la voiture du joueur : top <= 1)
-  easy: { name: 'Facile', gain: 0.75, top: 0.98, acc: 1.11, lat: 0.72, band: 1.07, brake: 8.7 },
-  normal: { name: 'Normal', gain: 1, top: 1, acc: 1.3, lat: 0.84, band: 1.27, brake: 12 },
-  hard: { name: 'Difficile', gain: 1.15, top: 1, acc: 1.55, lat: 0.94, band: 1.6, brake: 15.4 },
+  // Performances des adversaires (indépendantes de la voiture du joueur, mais vitesse max toujours plafonnée à
+  // celle de sa voiture) : vmax km/h, acc m/s², lat = adhérence en virage, brake = freinage (facile tôt,
+  // difficile très tard). Réglées pour un tour en 2:06 (facile), 2:02 (normal), 1:58 (difficile) quand la
+  // voiture du joueur est assez rapide pour ne pas les brider.
+  easy: { name: 'Facile', gain: 0.75, vmax: 300, acc: 8.1, lat: 9.1, band: 1.1, brake: 9, floorK: 0.9 },
+  normal: { name: 'Normal', gain: 1, vmax: 305, acc: 8.35, lat: 9.25, band: 1.25, brake: 12, floorK: 0.95 },
+  hard: { name: 'Difficile', gain: 1.15, vmax: 310, acc: 8.75, lat: 9.65, band: 1.5, brake: 15, floorK: 1 },
 };
 export const racePrize = (place, lv) => Math.round(((RACE_PRIZES[place] || 0) * RACE_LEVELS[lv].gain) / 10) * 10;
 const START = RACE_START; // ligne de départ / d'arrivée (rue est, vers le nord)
@@ -52,6 +53,7 @@ export class Race {
   constructor(game) {
     this.game = game;
     this.path = buildRacePath(2);
+    this.computeRailOffsets();
     this.buildRacingLine();
     this.state = 'idle'; // idle | count | run | done
     this.block = false; // il faut quitter la grille avant de relancer une course
@@ -80,7 +82,9 @@ export class Race {
   // (corde, trottoirs compris) pour aller le plus vite possible. Lissage itératif de la ligne (courbure minimale).
   buildRacingLine() {
     const { P, n, step } = this.path;
-    const W = 6.3; // barrière à 8 m - demi-largeur de voiture - marge
+    const W = 8.3; // barrière à 10 m - demi-largeur de voiture - marge (8 m -> 6,3 à l'intérieur des virages)
+    const lo = (i) => -(this.railOff[0][i] - 1.7);
+    const hi = (i) => this.railOff[1][i] - 1.7;
     const nx = (i) => -P[i].tz;
     const nz = (i) => P[i].tx;
     // calcul sur une grille de 10 m : on cherche les décalages qui rendent la ligne la plus « ronde » possible
@@ -111,7 +115,7 @@ export class Race {
         const gx = Dx[a] - 2 * Dx[k] + Dx[b];
         const gz = Dz[a] - 2 * Dz[k] + Dz[b];
         const g = gx * -C[k].tz + gz * C[k].tx;
-        oc[k] = Math.max(-W, Math.min(W, oc[k] - 0.05 * g));
+        oc[k] = Math.max(lo(k * S), Math.min(hi(k * S), oc[k] - 0.05 * g));
       }
     }
     // retour à la résolution de la route (2 m)
@@ -144,6 +148,11 @@ export class Race {
       }
       const curv = ang / Math.max(len, 1e-3);
       Q[i].vc = curv > 1e-4 ? Math.sqrt(1 / curv) : 999; // multiplié par sqrt(adhérence latérale)
+    }
+    // zigzags du Stunt Park (après la sortie d'autoroute) : ils se prennent à fond, les adversaires aussi
+    for (let i = 0; i < n; i++) {
+      const sx = i * step;
+      if (sx > 4190 && sx < 4720) Q[i].floor = 55; // m/s (≈ 200 km/h)
     }
     this.line = Q;
     this.lineW = W;
@@ -303,33 +312,52 @@ export class Race {
     const pmat = new THREE.MeshStandardMaterial({ color: '#444' });
     const pts = [START, ...RACE_WAYPOINTS, START];
     const chev = new THREE.Group();
-    for (let i = 1; i < pts.length - 1; i++) {
-      const W = pts[i];
-      // virages serrés seulement (pas les grands virages ni les entrées / sorties de l'autoroute)
-      if (W.r > 40 || Math.abs(W.x) > 1000 || Math.abs(W.z) > 1000) continue;
-      const [cx, cz] = [W.x, W.z];
-      const [px, pz] = [pts[i - 1].x, pts[i - 1].z];
-      const [nx, nz] = [pts[i + 1].x, pts[i + 1].z];
-      const ix = Math.sign(cx - px);
-      const iz = Math.sign(cz - pz);
-      // panneau en face de la voiture qui arrive, au-delà du virage (côté extérieur), flèches vers la sortie
-      const sx = cx + ix * 11;
-      const sz = cz + iz * 11;
+    const { P } = this.path;
+    const n = P.length;
+    const nearest = (x, z) => {
+      let b = 0;
+      let bd = Infinity;
+      for (let k = 0; k < n; k++) {
+        const d = (P[k].x - x) ** 2 + (P[k].z - z) ** 2;
+        if (d < bd) {
+          bd = d;
+          b = k;
+        }
+      }
+      return b;
+    };
+    // panneau à chevrons au bord extérieur du virage, tourné vers la voiture qui arrive, flèches vers la sortie
+    const addSign = (k, sOut, exitX, exitZ) => {
+      const p = P[k];
+      const hw = Math.max(Math.abs(p.x), Math.abs(p.z)) > 1020; // sur l'autoroute : sur le terre-plein
+      const o = hw ? 10 : (this.railOff ? this.railOff[sOut > 0 ? 1 : 0][k] : 8) + 1.5;
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), cmat);
-      sign.position.set(sx, 2.4, sz);
-      sign.lookAt(px, 2.4, pz);
-      const ox = Math.sign(nx - cx);
-      const oz = Math.sign(nz - cz);
-      // la flèche dessinée pointe vers +x local : on retourne le panneau si la sortie est à gauche
+      sign.position.set(p.x - p.tz * sOut * o, 2.4, p.z + p.tx * sOut * o);
+      const back = P[(k - 25 + n) % n];
+      sign.lookAt(back.x, 2.4, back.z);
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(sign.quaternion);
-      if (right.x * ox + right.z * oz < 0) sign.scale.x = -1;
+      if (right.x * exitX + right.z * exitZ < 0) sign.scale.x = -1; // la flèche dessinée pointe vers +x local
       chev.add(sign);
       for (const d of [-3.5, 3.5]) {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.4, 0.2), pmat);
-        p.position.copy(sign.position).addScaledVector(right, d);
-        p.position.y = 1.2;
-        chev.add(p);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.4, 0.2), pmat);
+        post.position.copy(sign.position).addScaledVector(right, d);
+        post.position.y = 1.2;
+        chev.add(post);
       }
+    };
+    // un panneau à chaque virage (plusieurs dans les grands virages de l'autoroute)
+    for (let i = 1; i < pts.length - 1; i++) {
+      const W = pts[i];
+      const k = nearest(W.x, W.z);
+      const p = P[k];
+      // le coin du tracé est à l'extérieur de la trajectoire arrondie
+      const sOut = Math.sign((W.x - p.x) * -p.tz + (W.z - p.z) * p.tx) || 1;
+      const N = pts[i + 1];
+      const ex = N.x - W.x;
+      const ez = N.z - W.z;
+      const el = Math.hypot(ex, ez) || 1;
+      const spots = W.r >= 100 ? [-70, 0, 70] : [0];
+      for (const d of spots) addSign((k + d + n) % n, sOut, ex / el, ez / el);
     }
     chev.visible = false; // seulement pendant la course (avec les flèches au sol)
     this.chevrons = chev;
@@ -451,29 +479,37 @@ export class Race {
     this.buildRails(scene);
   }
 
-  // glissières métalliques des deux côtés du circuit (comme sur l'autoroute), seulement pendant la course.
-  // Sur l'autoroute elle-même, ses vraies glissières suffisent.
-  buildRails(scene) {
+  // Largeur de la piste : barrières à 10 m du centre partout (route de 14 m + 3 m de chaque côté), sauf à
+  // l'intérieur des virages où elles restent à 8 m (on ne coupe pas plus que le trottoir).
+  computeRailOffsets() {
     const { P } = this.path;
-    const OFF = 8; // route de 14 m + 1 m
-    const WIDER = 2; // dans les virages, la barrière extérieure est reculée de 2 m (l'intérieure ne bouge pas)
-    const seg = 4; // morceaux de 8 m
     const n = P.length;
-    // côté intérieur du virage proche (+1 / -1) et force du virage (0 en ligne droite, 1 dans un virage serré)
     const turn = P.map((p, i) => {
       const a = P[(i - 8 + n) % n];
       const b = P[(i + 8) % n];
       return (b.tx - a.tx) * -p.tz + (b.tz - a.tz) * p.tx;
     });
-    const off = (i, side) => {
+    this.railOff = [new Float32Array(n), new Float32Array(n)]; // [côté -1, côté +1]
+    for (let i = 0; i < n; i++) {
       // lissage sur ±12 m pour une barrière sans à-coups
       let t = 0;
       for (let k = -6; k <= 6; k += 2) t += turn[(i + k + n) % n];
       t /= 7;
       const w = Math.min(1, Math.abs(t) / 0.2);
-      const outside = Math.sign(t) !== side; // ce côté est à l'extérieur du virage
-      return OFF + (outside ? WIDER * w : 0);
-    };
+      for (const side of [-1, 1]) {
+        const inside = Math.sign(t) === side && w > 0; // ce côté est à l'intérieur du virage
+        this.railOff[side > 0 ? 1 : 0][i] = inside ? 10 - 2 * w : 10;
+      }
+    }
+  }
+
+  // glissières métalliques des deux côtés du circuit (comme sur l'autoroute), seulement pendant la course.
+  // Sur l'autoroute elle-même, ses vraies glissières suffisent.
+  buildRails(scene) {
+    const { P } = this.path;
+    const n = P.length;
+    const seg = 4; // morceaux de 8 m
+    const off = (i, side) => this.railOff[side > 0 ? 1 : 0][i];
     const parts = [];
     for (let i = 0; i < n; i += seg) {
       const ib = (i + seg) % n;
@@ -618,18 +654,18 @@ export class Race {
     this.t = 0;
     // jamais plus rapides que la voiture du joueur (vitesse max de sa voiture)
     const top = c.def.top / 3.6;
-    const pw = c.def.hp / c.def.mass;
     const LV = RACE_LEVELS[this.level];
     this.carId = c.def.id;
     this.bots = this.models.map((m) => ({
       ...m,
       s: m.s,
       v: 0,
-      vmax: Math.min(top, top * LV.top * m.k),
-      acc: (3 + pw * 12) * LV.acc * m.k,
-      lat: 8.5 * c.def.grip * LV.lat * m.k,
+      vmax: Math.min(top, (LV.vmax / 3.6) * (0.98 + 0.02 * m.k)),
+      acc: LV.acc * m.k,
+      lat: LV.lat * m.k,
       band: LV.band,
       brake: LV.brake,
+      floorK: LV.floorK,
       spread: m.spread,
       lane: m.lane,
       done: false,
@@ -663,7 +699,8 @@ export class Race {
     const brake = b.brake; // facile : freine tôt ; difficile : freine très tard
     for (let d = 0; d < 420; d += step * 3) {
       const P = this.line[this.at(s + d).i];
-      const lim = P.vc * Math.sqrt(b.lat); // v = sqrt(a_lat * rayon) sur la trajectoire de course
+      let lim = P.vc * Math.sqrt(b.lat); // v = sqrt(a_lat * rayon) sur la trajectoire de course
+      if (P.floor) lim = Math.max(lim, P.floor * b.floorK);
       const allowed = Math.sqrt(lim * lim + 2 * brake * d);
       if (allowed < v) v = allowed;
     }

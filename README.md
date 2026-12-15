@@ -102,7 +102,7 @@ arbres enneigés. Mettre `false` pour revenir à l'herbe.
   rue x = -70, route nord, aéroport, tronçon d'autoroute (nord et est), Stunt Park, retour en ville
   (tracé dans `src/raceroute.js`).
 - Les adversaires ne dépassent **jamais la vitesse max de la voiture du joueur**.
-- Gains : **1er 4 500 $, 2e 2 700 $, 3e 1 800 $** — Facile −25 %, Normal, Difficile +15 %.
+- Gains : **1er 5 000 $, 2e 3 000 $, 3e 2 000 $** — Facile −25 %, Normal, Difficile +15 %.
 - Course annulée si on se téléporte, change de voiture ou quitte le circuit.
 
 ## 💰 Argent & progression

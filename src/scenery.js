@@ -339,6 +339,7 @@ export function buildMountains(scene, rnd, list) {
       const snowLine = SNOW ? 0.1 : m.snow !== undefined ? m.snow : 0.62; // Noël : montagnes enneigées jusqu'en bas
       const snowAmt = THREE.MathUtils.smoothstep(hn - slope * 0.55 + (nv - 0.5) * 0.15, snowLine, snowLine + 0.06);
       tmp.lerp(snow, snowAmt);
+      if (SNOW) tmp.copy(snow).multiplyScalar(0.93 + nv * 0.07); // Noël : montagnes entièrement blanches
       col[i * 3] = tmp.r;
       col[i * 3 + 1] = tmp.g;
       col[i * 3 + 2] = tmp.b;
