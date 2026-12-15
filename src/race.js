@@ -480,7 +480,7 @@ export class Race {
   }
 
   // Largeur de la piste : barrières à 10 m du centre partout (route de 14 m + 3 m de chaque côté), sauf à
-  // l'intérieur des virages où elles restent à 8 m (on ne coupe pas plus que le trottoir).
+  // l'intérieur des virages où elles sont à 9 m.
   computeRailOffsets() {
     const { P } = this.path;
     const n = P.length;
@@ -498,7 +498,7 @@ export class Race {
       const w = Math.min(1, Math.abs(t) / 0.2);
       for (const side of [-1, 1]) {
         const inside = Math.sign(t) === side && w > 0; // ce côté est à l'intérieur du virage
-        this.railOff[side > 0 ? 1 : 0][i] = inside ? 10 - 2 * w : 10;
+        this.railOff[side > 0 ? 1 : 0][i] = inside ? 10 - 1 * w : 10; // intérieur des virages : 9 m
       }
     }
   }
@@ -510,13 +510,31 @@ export class Race {
     const n = P.length;
     const seg = 4; // morceaux de 8 m
     const off = (i, side) => this.railOff[side > 0 ? 1 : 0][i];
+    // sortie de l'autoroute : un mur suit l'extérieur du virage (on ne peut plus continuer tout droit sur
+    // l'autoroute) ; ailleurs sur l'autoroute, ses vraies glissières suffisent
+    let kx = 0;
+    let bd = Infinity;
+    P.forEach((p, k) => {
+      const d = (p.x - 1040) ** 2 + p.z ** 2;
+      if (d < bd) {
+        bd = d;
+        kx = k;
+      }
+    });
+    const exitOut = Math.sign((1040 - P[kx].x) * -P[kx].tz + (0 - P[kx].z) * P[kx].tx) || 1;
+    const inExit = (k) => {
+      const d = (k - kx + n) % n;
+      return d < 20 || d > n - 30; // de 60 m avant à 40 m après le virage
+    };
     const parts = [];
     for (let i = 0; i < n; i += seg) {
       const ib = (i + seg) % n;
       const a = P[i];
       const b = P[ib];
-      if (Math.max(Math.abs(a.x), Math.abs(a.z), Math.abs(b.x), Math.abs(b.z)) > 1022) continue;
+      const onHighway = Math.max(Math.abs(a.x), Math.abs(a.z), Math.abs(b.x), Math.abs(b.z)) > 1022;
+      if (onHighway && !inExit(i)) continue;
       for (const side of [-1, 1]) {
+        if (onHighway && side !== exitOut) continue; // sur l'autoroute : seulement le mur extérieur
         const oa = off(i, side);
         const ob = off(ib, side);
         const ax = a.x - a.tz * oa * side;
