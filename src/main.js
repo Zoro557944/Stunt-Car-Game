@@ -877,14 +877,35 @@ class Game {
     const el = this.renderer.domElement;
     let lx = 0;
     let ly = 0;
+    let id = null; // seul le doigt (ou la souris) qui a commencé le glissement fait tourner la caméra
+    // tactile : on ne tourne la caméra qu'en posant le doigt au milieu de l'écran, loin des boutons
+    const middle = (e) => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (e.clientX < w * 0.3 || e.clientX > w * 0.7 || e.clientY < h * 0.18 || e.clientY > h * 0.78) return false;
+      for (const b of document.querySelectorAll('#touch .tb, .qb, #topbtns .btn, #minimap')) {
+        const r = b.getBoundingClientRect();
+        if (r.width && e.clientX >= r.left - 12 && e.clientX <= r.right + 12 && e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12) return false;
+      }
+      return true;
+    };
     el.addEventListener('pointerdown', (e) => {
+      if (id !== null) return;
+      if (e.pointerType === 'touch' && !middle(e)) return;
+      id = e.pointerId;
       this.orbit.drag = true;
       lx = e.clientX;
       ly = e.clientY;
     });
-    window.addEventListener('pointerup', () => (this.orbit.drag = false));
+    const end = (e) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      this.orbit.drag = false;
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
     window.addEventListener('pointermove', (e) => {
-      if (!this.orbit.drag) return;
+      if (!this.orbit.drag || e.pointerId !== id) return;
       this.orbit.yaw -= (e.clientX - lx) * 0.006;
       this.orbit.pitch = Math.max(-0.1, Math.min(1.3, this.orbit.pitch + (e.clientY - ly) * 0.005));
       lx = e.clientX;

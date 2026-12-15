@@ -18,9 +18,9 @@ export const RACE_LEVELS = {
   // les adversaires coupent les virages (trajectoire de course) ; brake = freinage (facile tôt, difficile très tard)
   // lat est plus bas qu'avant car la trajectoire coupée donne déjà des virages plus larges
   // (vitesse max toujours plafonnée à celle de la voiture du joueur : top <= 1)
-  easy: { name: 'Facile', gain: 0.75, top: 0.98, acc: 1.02, lat: 0.65, band: 1.0, brake: 8 },
-  normal: { name: 'Normal', gain: 1, top: 1, acc: 1.18, lat: 0.76, band: 1.2, brake: 11 },
-  hard: { name: 'Difficile', gain: 1.15, top: 1, acc: 1.4, lat: 0.84, band: 1.5, brake: 14 },
+  easy: { name: 'Facile', gain: 0.75, top: 0.98, acc: 1.15, lat: 0.75, band: 1.1, brake: 9 },
+  normal: { name: 'Normal', gain: 1, top: 1, acc: 1.35, lat: 0.88, band: 1.3, brake: 12.5 },
+  hard: { name: 'Difficile', gain: 1.15, top: 1, acc: 1.62, lat: 0.98, band: 1.65, brake: 16 },
 };
 export const racePrize = (place, lv) => Math.round(((RACE_PRIZES[place] || 0) * RACE_LEVELS[lv].gain) / 10) * 10;
 const START = RACE_START; // ligne de départ / d'arrivée (rue est, vers le nord)
