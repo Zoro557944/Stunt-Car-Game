@@ -24,7 +24,7 @@ export const CARS = [
   { id: 'p1gtr', brand: 'McLane', name: 'P-1 GTR', real: 'McLaren P1 GTR', price: 550000, hp: 986, mass: 1440, top: 400, grip: 1.27, drive: 'RWD', color: '#f2c200', len: 4.6, wid: 1.98, hgt: 1.14, wb: 2.61, track: 0.806, cz: -0.1, model: 'real', paint: null, eye: [-0.31, 0.93, 0.05] },
   { id: 'laferrari', brand: 'Ferrano', name: 'LaFerrano', real: 'Ferrari LaFerrari', price: 649000, hp: 963, mass: 1585, top: 410, grip: 1.22, drive: 'RWD', color: '#c40018', len: 4.7, wid: 2.1, hgt: 1.11, wb: 2.638, track: 0.825, cz: -0.177, model: 'real', paint: /MAT_Carpaint_Red/ },
   { id: 'huayra', brand: 'Paganelli', name: 'Huayna', real: 'Pagani Huayra', price: 825000, hp: 730, mass: 1350, top: 420, grip: 1.25, drive: 'RWD', color: '#8a2c9a', len: 4.61, wid: 2.27, hgt: 1.15, wb: 2.75, track: 0.825, cz: -0.166, model: 'real', paint: /^PAG_HUAYRA_PAINT$/, eye: [-0.36, 0.94, 0.0] },
-  { id: 'one', brand: 'Kronigsberg', name: 'One Pro', real: 'Koenigsegg One:1', price: 1100000, hp: 1360, mass: 1360, top: 430, grip: 1.27, drive: 'RWD', color: '#d8d8d8', len: 4.5, wid: 2.27, hgt: 1.11, wb: 2.755, track: 0.895, cz: -0.104, model: 'real', paint: null, eye: [-0.36, 0.93, 0.05] },
+  { id: 'one', brand: 'Kronigsberg', name: 'One Pro', real: 'Koenigsegg One:1', price: 1100000, hp: 1360, mass: 1360, top: 450, grip: 1.27, drive: 'RWD', color: '#d8d8d8', len: 4.5, wid: 2.27, hgt: 1.11, wb: 2.755, track: 0.895, cz: -0.104, model: 'real', paint: null, eye: [-0.36, 0.93, 0.05] },
 ];
 
 // Auteurs des modèles 3D (licence CC-BY 4.0 : https://creativecommons.org/licenses/by/4.0/).
