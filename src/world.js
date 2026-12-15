@@ -704,11 +704,22 @@ export function buildWorld(scene, world, groundMat, assets = {}) {
   // quelques bosses de terre dans le parc et les collines
   for (const [x, z, r, h] of [[-50, 10, 5, 1.1], [50, -10, 5, 1.2], [10, 52, 4, 0.9], [-12, -52, 4, 0.9]]) dirtMound(x, z, r, h);
   for (const [x, z, r, h] of [[-120, 820, 9, 2.4], [100, 840, 8, 2], [20, 950, 10, 2.8], [-300, 700, 7, 1.8], [300, 700, 8, 2.2]]) dirtMound(x, z, r, h);
-  // beaucoup moins d'arbres dans la campagne : on n'en garde qu'un sur 4 (les autres ne sont ni dessinés ni
-  // solides ; ils restent dans la liste pour que le reste de la carte soit tiré au sort pareil)
-  treePos.forEach((t, k) => {
-    if (k % 4) t.gone = true;
-  });
+  // on garde la moitié des arbres de la campagne, choisis pour être bien espacés et répartis partout sur la carte
+  // (autour de la ville, de l'aéroport, des parcs…) : les bosquets trop serrés sont éclaircis. Les autres ne sont
+  // ni dessinés ni solides ; ils restent dans la liste pour que le reste de la carte soit tiré au sort pareil.
+  {
+    const target = Math.round(treePos.length / 2);
+    let kept = [];
+    for (let D = 60; D >= 4; D -= 2) {
+      kept = [];
+      for (const t of treePos) {
+        if (kept.every((o) => (o[0] - t[0]) ** 2 + (o[1] - t[1]) ** 2 >= D * D)) kept.push(t);
+      }
+      if (kept.length >= target) break;
+    }
+    const keep = new Set(kept.slice(0, target));
+    for (const t of treePos) if (!keep.has(t)) t.gone = true;
+  }
   // arbres du parc
   for (let k = 0; k < 18; k++) {
     const a = (k / 18) * Math.PI * 2;
