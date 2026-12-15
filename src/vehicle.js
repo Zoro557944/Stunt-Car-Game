@@ -180,9 +180,17 @@ export class Vehicle {
       const isRear = i >= 2;
       v.applyEngineForce(awd || isRear ? perWheel : 0, i);
     }
-    // Frein : impulsion max par roue (N·s)
+    // Frein « Formule 1 » : plus de freinage à l'avant (64 %) qu'à l'arrière (36 %) + ABS : une roue qui
+    // commence à glisser est relâchée un instant, puis le freinage revient. Pas de blocage, pas de dérapage.
     const brakeForce = this.mass * 9.82 * 1.15 / 4;
-    for (let i = 0; i < 4; i++) v.setBrake(brake * brakeForce * dt * 1.0, i);
+    const BIAS = [1.28, 1.28, 0.72, 0.72];
+    if (!this.abs) this.abs = [1, 1, 1, 1];
+    for (let i = 0; i < 4; i++) {
+      const wi = v.wheelInfos[i];
+      if (brake > 0 && wi.sliding) this.abs[i] = Math.max(0.7, this.abs[i] - 5 * dt);
+      else this.abs[i] = Math.min(1, this.abs[i] + 6 * dt);
+      v.setBrake(brake * brakeForce * BIAS[i] * this.abs[i] * dt, i);
+    }
     if (brake === 0 && input.throttle === 0 && input.brake === 0) {
       // frein moteur léger
       for (let i = 0; i < 4; i++) v.setBrake(this.mass * 0.6 / 4 * dt, i);
@@ -194,6 +202,28 @@ export class Vehicle {
     v.wheelInfos[1].frictionSlip = this.baseFrontSlip;
     v.wheelInfos[2].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1);
     v.wheelInfos[3].frictionSlip = this.baseRearSlip * (hb ? 0.42 : 1);
+    // Freinage (sans frein à main) : contrôle de stabilité, l'arrière garde son adhérence et la glisse sur le
+    // côté est vite rattrapée -> la voiture freine en tournant sans partir en drift.
+    if (brake > 0 && !hb && contacts >= 3 && fwdSpeed > 1) {
+      v.wheelInfos[2].frictionSlip = this.baseRearSlip * 1.35;
+      v.wheelInfos[3].frictionSlip = this.baseRearSlip * 1.35;
+      const lat = vel.dot(right);
+      const k = Math.min(1, 7 * dt);
+      vel.x -= right.x * lat * k;
+      vel.z -= right.z * lat * k;
+      // freinage en virage : les pneus partagent leur adhérence entre tourner et freiner ; l'ABS garde un
+      // freinage franc (sinon la voiture freinait trop peu en tournant)
+      const turnK = Math.min(1, Math.abs(input.steer));
+      const extra = this.mass * 4.5 * brake * turnK;
+      b.applyForce(this._tmp.set(-fwd.x * extra, 0, -fwd.z * extra));
+      // rotation (lacet) ramenée vers celle que donne le volant
+      const yawRate = b.angularVelocity.dot(up);
+      const wanted = (fwdSpeed * Math.tan(this.steer)) / (this.def.wb || 2.6);
+      const dy = (wanted - yawRate) * Math.min(1, 5 * dt);
+      b.angularVelocity.x += up.x * dy;
+      b.angularVelocity.y += up.y * dy;
+      b.angularVelocity.z += up.z * dy;
+    }
     if (hb) {
       v.setBrake(this.mass * 9.82 * 0.6 / 2 * dt, 2);
       v.setBrake(this.mass * 9.82 * 0.6 / 2 * dt, 3);
