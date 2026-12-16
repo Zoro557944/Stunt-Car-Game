@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { carById } from './cars.js';
-import { buildCarVisual } from './carmodel.js';
+import { buildCarVisual, disposeVisual } from './carmodel.js';
 import { loadRealModel } from './realcar.js';
 import { RACE_START, RACE_WAYPOINTS, buildRacePath } from './raceroute.js';
 
@@ -377,12 +377,23 @@ export class Race {
     this.loadingBy = this.loadingBy || {};
     this.modelsBy = this.modelsBy || {};
     if (this.loadingBy[kind]) return this.loadingBy[kind];
+    // un seul jeu d'adversaires en mémoire : on libère celui de l'autre type (voitures / motos)
+    const other = kind === 'bike' ? 'car' : 'bike';
+    if (this.modelsBy[other]) {
+      for (const m of this.modelsBy[other]) {
+        this.game.scene.remove(m.group);
+        disposeVisual(m.visual);
+      }
+      delete this.modelsBy[other];
+      delete this.loadingBy[other];
+      this.bots = [];
+    }
     const list = kind === 'bike' ? BIKE_BOTS : BOTS;
     const p = Promise.all(
       list.map(async (b) => {
         const def = carById(b.car);
         const template = await loadRealModel(b.car);
-        const visual = buildCarVisual(def, b.color, { assets: this.game.assets, template, helmet: b.helmet });
+        const visual = buildCarVisual(def, b.color, { assets: this.game.assets, template, rider: { helmet: b.helmet, accent: b.helmet } });
         const group = new THREE.Group();
         visual.root.position.y = 0;
         group.add(visual.root);
@@ -390,10 +401,21 @@ export class Race {
         this.game.scene.add(group);
         return { ...b, def, group, visual };
       }),
-    ).then((l) => (this.modelsBy[kind] = l));
+    ).then((l) => {
+      this.modelsBy[kind] = l;
+      this.game.releaseModels();
+      return l;
+    });
     this.loadingBy[kind] = p;
     p.catch(() => (this.loadingBy[kind] = null));
     return p;
+  }
+
+  // modèles 3D encore utilisés par les adversaires
+  modelIds() {
+    const ids = [];
+    for (const k in this.loadingBy || {}) if (this.loadingBy[k]) for (const b of k === 'bike' ? BIKE_BOTS : BOTS) ids.push(b.car);
+    return ids;
   }
 
   get loading() {

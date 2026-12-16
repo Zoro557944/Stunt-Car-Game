@@ -33,16 +33,32 @@ function joint(a, c, l1, l2, bend) {
   return a.clone().addScaledVector(dir, x).addScaledVector(side, h);
 }
 
-export function buildRider(def, helmetColor = '#c8102e') {
+// Tenue du pilote : couleur de chaque partie (choisie dans le menu Pilote du garage)
+export const VISORS = ['#0b0d12', '#5a6470', '#d4a017', '#1f6fff', '#d01c1c', '#2bd96a', '#c7ccd3', '#7a2bd9'];
+export const RIDER_PARTS = [
+  { key: 'helmet', name: 'Casque', icon: '🪖' },
+  { key: 'stripe', name: 'Bande du casque', icon: '〰️' },
+  { key: 'visor', name: 'Visière', icon: '🥽', visor: true },
+  { key: 'suit', name: 'Combinaison', icon: '🧥' },
+  { key: 'accent', name: 'Détails combinaison', icon: '✨' },
+  { key: 'gloves', name: 'Gants', icon: '🧤' },
+  { key: 'boots', name: 'Bottes', icon: '🥾' },
+];
+export const RIDER_DEFAULT = { helmet: '#c8102e', stripe: '#f0f0f0', visor: '#0b0d12', suit: '#202226', accent: '#c8102e', gloves: '#202226', boots: '#202226' };
+
+export function buildRider(def, colors = {}) {
+  const C = { ...RIDER_DEFAULT, ...colors };
   const R = def.rider;
   const style = def.style || 'sport';
   const g = new THREE.Group();
   g.name = 'rider';
-  const suit = new THREE.MeshStandardMaterial({ color: '#1b1c20', roughness: 0.55, metalness: 0.1 });
-  const accent = new THREE.MeshStandardMaterial({ color: helmetColor, roughness: 0.4, metalness: 0.2 });
-  const glove = new THREE.MeshStandardMaterial({ color: '#0e0e10', roughness: 0.7 });
-  const shell = new THREE.MeshPhysicalMaterial({ color: helmetColor, roughness: 0.25, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const visor = new THREE.MeshPhysicalMaterial({ color: '#0b0d12', roughness: 0.05, metalness: 0.6, clearcoat: 1 });
+  const suit = new THREE.MeshStandardMaterial({ color: C.suit, roughness: 0.55, metalness: 0.1 });
+  const accent = new THREE.MeshStandardMaterial({ color: C.accent, roughness: 0.4, metalness: 0.2 });
+  const glove = new THREE.MeshStandardMaterial({ color: C.gloves, roughness: 0.7 });
+  const bootM = new THREE.MeshStandardMaterial({ color: C.boots, roughness: 0.6 });
+  const shell = new THREE.MeshPhysicalMaterial({ color: C.helmet, roughness: 0.25, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.08 });
+  const visor = new THREE.MeshPhysicalMaterial({ color: C.visor, roughness: 0.05, metalness: 0.6, clearcoat: 1 });
+  const stripeM = new THREE.MeshStandardMaterial({ color: C.stripe, roughness: 0.4 });
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
   // bassin sur la selle, buste penché vers le guidon
@@ -71,7 +87,7 @@ export function buildRider(def, helmetColor = '#c8102e') {
   vis.position.copy(head);
   vis.scale.set(1, 1.02, 1.16);
   g.add(vis);
-  const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.012, 6, 28, Math.PI), new THREE.MeshStandardMaterial({ color: '#f4f4f4', roughness: 0.4 }));
+  const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.012, 6, 28, Math.PI), stripeM);
   stripe.position.copy(head);
   stripe.rotation.set(0, Math.PI / 2, 0);
   stripe.scale.set(1.16, 1.02, 1);
@@ -95,7 +111,7 @@ export function buildRider(def, helmetColor = '#c8102e') {
     const knee = joint(hp, foot, 0.44, 0.44, V(0.35 * sx, style === 'akira' ? 0.8 : 0.3, -1));
     limb(g, hp, knee, 0.085, 0.07, suit);
     limb(g, knee, foot, 0.07, 0.055, suit);
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 0.26), glove);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 0.26), bootM);
     boot.position.copy(foot).add(V(0, -0.02, -0.06));
     g.add(boot);
   }
@@ -107,5 +123,5 @@ export function buildRider(def, helmetColor = '#c8102e') {
   });
   // œil du pilote (caméra intérieure) : devant la visière
   const eye = head.clone().add(V(0, 0.02, -0.12));
-  return { group: g, helmetMats: [shell, accent], eye };
+  return { group: g, mats: { helmet: shell, stripe: stripeM, visor, suit, accent, gloves: glove, boots: bootM }, eye };
 }

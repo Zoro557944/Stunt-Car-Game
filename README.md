@@ -132,7 +132,12 @@ arbres enneigés. Mettre `false` pour revenir à l'herbe.
   KTN 450 Cross · Hondo CRF 450 · Moto Rétro Café Racer · Kawazaki Ninjo ZX-6R · Suzuko GSX-R 750 · Ducato Supersporto ·
   Suzuko Hayabuza · Ducato Panigalo V4 SP · Kanedo Akiro · Kawazaki Ninjo H2R.
 - Un pilote (combinaison, gants, bottes, casque) est assis sur la moto et penche dans les virages.
-- **Casque personnalisable** : choisis une couleur dans le garage (aperçu en direct), **300 $** la couleur.
+- Prix de 14 400 $ (KTN 450 Cross) à **600 000 $** (Ninjo H2R) ; vitesse max de 184 à **420 km/h**.
+- **Menu Pilote** (garage, onglet Motos → « 🎨 Personnaliser le pilote ») : couleur du **casque**, de la **bande du casque**,
+  de la **visière** (fumée, iridium or, bleu…), de la **combinaison**, de ses **détails**, des **gants** et des **bottes**.
+  Aperçu en direct sur la moto, **300 $** par partie modifiée.
+- Modèles allégés (textures 512 px) pour ne pas saturer la mémoire des téléphones ; les modèles qui ne sont plus
+  affichés sont libérés de la mémoire.
 
 ## 🚘 Ajouter d'autres modèles 3D
 

@@ -40,6 +40,28 @@ export function loadRealModel(id) {
   return cache[id];
 }
 
+// Libère les modèles chargés qui ne servent plus (mémoire du téléphone) : géométries, matériaux et textures.
+// keep = ids encore affichés (voiture conduite, aperçu du garage, adversaires de course).
+export function releaseModels(keep) {
+  for (const id of Object.keys(cache)) {
+    if (keep.has(id) || waiting[id]) continue;
+    const p = cache[id];
+    delete cache[id];
+    p.then((scene) => {
+      const tex = new Set();
+      scene.traverse((o) => {
+        if (!o.isMesh) return;
+        o.geometry.dispose();
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          for (const k in m) if (m[k] && m[k].isTexture) tex.add(m[k]);
+          m.dispose();
+        }
+      });
+      for (const t of tex) t.dispose();
+    }).catch(() => {});
+  }
+}
+
 export function isModelLoaded(id) {
   return !!cache[id];
 }

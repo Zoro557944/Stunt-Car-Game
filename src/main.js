@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { CARS, carById, SUSP, MODEL_Y } from './cars.js';
 import { Vehicle } from './vehicle.js';
-import { buildCarVisual, disposeVisual, setHelmetColor } from './carmodel.js';
+import { buildCarVisual, disposeVisual, setRiderColors } from './carmodel.js';
 import { loadAssets } from './assets.js';
 import { parseGLB, loadAllModels } from './carglb.js';
-import { loadRealModel, isModelLoaded } from './realcar.js';
+import { loadRealModel, isModelLoaded, releaseModels } from './realcar.js';
 import { buildWorld, zoneAt, SPAWNS } from './world.js';
 import { QuestManager, setServerTime } from './quests.js';
 import { loadSave, writeSave as writeSaveRaw, resetSave } from './save.js';
@@ -465,13 +465,14 @@ class Game {
     this.template = template;
     this.buildModel(def, this.save.colors[id] || null);
     this.applyCameraVisibility();
+    this.releaseModels();
     this.resetStuntState();
     writeSave(this.save);
     if (this.ui && this.ui.menuOpen) this.ui.renderMenu();
   }
 
   buildModel(def, color, template = this.template) {
-    const visual = buildCarVisual(def, color, { assets: this.assets, imported: this.imported, template, helmet: this.save.helmet });
+    const visual = buildCarVisual(def, color, { assets: this.assets, imported: this.imported, template, rider: this.save.rider });
     visual.paintOrig = visual.paint.map((mt) => mt.color.clone()); // couleur enregistrée (pour annuler un aperçu)
     const group = new THREE.Group();
     visual.root.position.y = MODEL_Y;
@@ -493,6 +494,13 @@ class Game {
       this.scene.add(shadow);
     }
     this.model = { group, visual, cams: visual.cams, shadow, id: def.id };
+  }
+
+  // libère la mémoire des modèles 3D qui ne sont plus affichés
+  releaseModels() {
+    const keep = new Set([this.car && this.car.def.id, this.model && this.model.id, this.previewWanted]);
+    if (this.race) for (const id of this.race.modelIds()) keep.add(id);
+    releaseModels(keep);
   }
 
   // ---------------- Garage : aperçu avant achat ----------------
@@ -519,20 +527,21 @@ class Game {
     if (!this.model || !this.car) return;
     if (this.model.id !== this.car.def.id) this.swapVisual(this.car.def, this.save.colors[this.car.def.id] || null, this.template);
     else this.previewPaint(null);
-    this.previewHelmet(null); // casque : couleur enregistrée
+    this.previewRider(null); // tenue du pilote : couleurs enregistrées
   }
 
   // Aperçu d'une couleur sur la voiture affichée (null = couleur enregistrée)
-  // casque du pilote (motos) : aperçu et achat
-  previewHelmet(color) {
-    setHelmetColor(this.model.visual, color || this.save.helmet);
+  // tenue du pilote (motos) : aperçu et achat (colors = couleurs modifiées, null = tenue enregistrée)
+  previewRider(colors) {
+    setRiderColors(this.model.visual, { ...this.save.rider, ...(colors || {}) });
   }
 
-  buyHelmet(color, price) {
-    if (!color || this.save.money < price) return false;
+  buyRider(colors, price) {
+    if (!colors || this.save.money < price) return false;
     this.save.money -= price;
-    this.save.helmet = color;
-    setHelmetColor(this.model.visual, color);
+    Object.assign(this.save.rider, colors);
+    this.save.helmet = this.save.rider.helmet;
+    setRiderColors(this.model.visual, this.save.rider);
     writeSave(this.save);
     return true;
   }
@@ -548,6 +557,7 @@ class Game {
     disposeVisual(this.model.visual);
     this.buildModel(def, color, template);
     this.applyCameraVisibility();
+    this.releaseModels();
   }
 
   // remplace le visuel de la voiture actuelle (après import / suppression d'un modèle)

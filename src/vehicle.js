@@ -15,6 +15,7 @@ export class Vehicle {
     this.topSpeed = def.top / 3.6;
     // Traînée calibrée pour que la vitesse de pointe soit atteinte naturellement
     this.dragK = (power * 0.92) / Math.pow(this.topSpeed, 3);
+    if (def.bike) this.dragK = (power * 1.03) / Math.pow(this.topSpeed, 3); // moto légère : presque pas de résistance au roulement
 
     const DIM = carDims(def);
     this.dim = DIM;
@@ -245,7 +246,7 @@ export class Vehicle {
       b.applyForce(this._tmp);
     }
     if (contacts > 0) {
-      const down = 0.9 * speed * speed * this.def.grip; // appui aéro (coupé dans le bol : sinon les suspensions s'écrasent)
+      const down = 0.9 * speed * speed * this.def.grip * (this.def.bike ? this.mass / 1500 : 1); // appui aéro (coupé dans le bol : sinon les suspensions s'écrasent) ; moto : proportionnel à son poids
       b.applyForce(this._tmp.set(-up.x * down, -up.y * down, -up.z * down));
     }
 

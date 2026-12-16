@@ -6,6 +6,7 @@
 // - code de sauvegarde à copier / coller (Options) pour changer d'appareil ou de navigateur.
 import { newStats } from './quests.js';
 import { CARS, VEHICLES, PAINTS } from './cars.js';
+import { RIDER_PARTS, RIDER_DEFAULT, VISORS } from './rider.js';
 import { buildQuests, ensureDaily } from './quests.js';
 
 const KEY = 'stuntcar_save_v1'; // nom inchangé : les parties existantes sont reprises telles quelles
@@ -28,7 +29,8 @@ export function defaultSave() {
     ownedAll: ['cayman'],
     current: 'cayman',
     colors: {},
-    helmet: '#c8102e', // couleur du casque de moto
+    helmet: '#c8102e', // couleur du casque de moto (= rider.helmet, gardé pour les anciennes versions)
+    rider: { ...RIDER_DEFAULT }, // tenue du pilote de moto (menu Pilote du garage)
     stats: newStats(),
     questsDone: {},
     starsFound: {},
@@ -47,6 +49,14 @@ export function normalizeSave(data) {
   s.settings = { ...def.settings, ...(data.settings || {}) };
   s.colors = { ...(data.colors || {}) };
   s.helmet = typeof data.helmet === 'string' && /^#[0-9a-f]{6}$/i.test(data.helmet) ? data.helmet : def.helmet;
+  const rd = data.rider && typeof data.rider === 'object' ? data.rider : {};
+  s.rider = {};
+  for (const P of RIDER_PARTS) {
+    const ok = P.visor ? VISORS : PAINTS;
+    s.rider[P.key] = typeof rd[P.key] === 'string' && ok.includes(rd[P.key].toLowerCase()) ? rd[P.key].toLowerCase() : RIDER_DEFAULT[P.key];
+  }
+  if (!data.rider) s.rider.helmet = s.rider.accent = s.helmet; // ancienne sauvegarde : casque déjà choisi
+  s.helmet = s.rider.helmet;
   s.questsDone = { ...(data.questsDone || {}) };
   s.starsFound = { ...(data.starsFound || {}) };
   const m = Number(data.money);
@@ -253,7 +263,7 @@ function unb64(str) {
 // de seconde près), toits, zones, distances par marque, quêtes du jour en cours. Les réglages restent ceux
 // de l'appareil. Chaque nombre prend juste la place dont il a besoin (codage Exp-Golomb).
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-const CODE_V = 3; // 3 : voitures + motos + couleur du casque (les codes v2 restent acceptés)
+const CODE_V = 4; // 3 : voitures + motos + couleur du casque ; 4 : + tenue du pilote (les codes v2 et v3 restent acceptés)
 // liste des véhicules, bits pour les véhicules possédés / le véhicule choisi / l'index d'une peinture, selon la version
 const verInfo = (v) =>
   v >= 3 ? { list: VEHICLES, own: 40, cur: 6, idx: 6, brands: [...new Set(VEHICLES.map((c) => c.brand))] } : { list: CARS, own: 24, cur: 5, idx: 5, brands: [...new Set(CARS.map((c) => c.brand))] };
@@ -393,6 +403,8 @@ export function exportCode(save) {
     w.big(v, denseBits);
   }
   w.u(PAINTS.indexOf(String(save.helmet || '').toLowerCase()) + 1, 5); // couleur du casque
+  const rider = save.rider || {};
+  for (const P of RIDER_PARTS) if (P.key !== 'helmet') w.u((P.visor ? VISORS : PAINTS).indexOf(String(rider[P.key] || '').toLowerCase()) + 1, 5); // tenue du pilote
   for (const [k, sc] of STAT_Q) w.eg((S[k] || 0) * sc);
   for (const id of roofIds) w.eg((S.roofs || {})[id] || 0);
   for (const z of ZONE_IDS) w.u((S.zones || {})[z] ? 1 : 0, 1);
@@ -460,7 +472,7 @@ function readCompact(all) {
   const { groups, byKey, roofIds } = questInfo();
   const r = new BitR(all);
   const ver = r.u(3);
-  if (ver !== 2 && ver !== 3) throw new Error('Code invalide');
+  if (ver < 2 || ver > 4) throw new Error('Code invalide');
   const VI = verInfo(ver);
   const LIST = VI.list;
   const brands = VI.brands;
@@ -493,6 +505,16 @@ function readCompact(all) {
   if (ver >= 3) {
     const hk = r.u(5);
     if (hk > 0 && PAINTS[hk - 1]) s.helmet = PAINTS[hk - 1];
+    s.rider = { ...RIDER_DEFAULT, helmet: s.helmet || RIDER_DEFAULT.helmet };
+    if (ver < 4) s.rider.accent = s.rider.helmet;
+  }
+  if (ver >= 4) {
+    for (const P of RIDER_PARTS) {
+      if (P.key === 'helmet') continue;
+      const k = r.u(5);
+      const L = P.visor ? VISORS : PAINTS;
+      if (k > 0 && L[k - 1]) s.rider[P.key] = L[k - 1];
+    }
   }
   for (const [k, sc] of STAT_Q) S[k] = r.eg() / sc;
   for (const id of roofIds) {

@@ -4,6 +4,7 @@ import { BUILD_ID } from './version.js';
 // Interface : HUD, compteur, minicarte, menus (garage, quêtes, carte, options).
 import { CARS, BIKES, VEHICLES, PAINTS, CREDITS } from './cars.js';
 import { DAILY_BONUS } from './quests.js';
+import { RIDER_PARTS, VISORS } from './rider.js';
 import thumbsJpg from '../assets/car_thumbs.jpg';
 import bikeThumbsJpg from '../assets/bike_thumbs.jpg';
 
@@ -16,7 +17,7 @@ function thumbStyle(i) {
 function bikeThumbStyle(i) {
   return `background-image:url(${BIKE_THUMBS});background-size:500% 200%;background-position:${(i % 5) * 25}% ${Math.floor(i / 5) * 100}%`;
 }
-const HELMET_PRICE = 300;
+const RIDER_PRICE = 300; // prix de chaque élément de la tenue du pilote modifié
 import { saveModel, deleteModel } from './carglb.js';
 import { SPAWNS, MAP_HALF } from './world.js';
 
@@ -315,7 +316,9 @@ export class UI {
     if (this.tab === 'garage' && was !== 'garage') {
       this.gSel = this.game.save.current;
       this.gPaint = null;
-      this.gHelmet = null;
+      this.gRider = {}; // tenue du pilote : couleurs en aperçu (pas encore achetées)
+      this.gRiderOpen = false;
+      this.gPart = 'helmet';
       this.gKind = null; // onglet du véhicule actuel
     }
     if (this.tab !== 'garage' && was === 'garage') this.game.endPreview();
@@ -348,6 +351,80 @@ export class UI {
   }
 
   // Garage : on sélectionne d'abord (rond blanc + aperçu 3D sur la voiture), puis on valide avec le bouton.
+  // Menu Pilote : couleur de chaque partie de la tenue, aperçu en direct sur la moto, 300 $ par partie modifiée
+  renderRider(root, sel) {
+    const g = this.game;
+    const save = g.save;
+    const R = save.rider;
+    const changed = RIDER_PARTS.filter((P) => this.gRider[P.key] && this.gRider[P.key] !== R[P.key]);
+    const cost = changed.length * RIDER_PRICE;
+    const part = RIDER_PARTS.find((P) => P.key === this.gPart) || RIDER_PARTS[0];
+    const cur = this.gRider[part.key] || R[part.key];
+    const list = part.visor ? VISORS : PAINTS;
+    const tabs = RIDER_PARTS.map((P) => {
+      const c = this.gRider[P.key] || R[P.key];
+      const mod = this.gRider[P.key] && this.gRider[P.key] !== R[P.key];
+      return `<button class="btn ${P.key === part.key ? '' : 'ghost'} rpart" data-part="${P.key}"><i class="rdot" style="background:${c}"></i>${P.icon} ${P.name}${mod ? ' •' : ''}</button>`;
+    }).join('');
+    const sw = list
+      .map((p) => `<button class="swatch ${cur === p ? 'sel' : ''} ${R[part.key] === p ? 'cur' : ''}" style="background:${p}" data-rcol="${p}" title="${R[part.key] === p ? 'Couleur actuelle' : 'Voir cette couleur'}"></button>`)
+      .join('');
+    root.innerHTML = `
+      <div class="garage-top">
+        <div><h2>🪖 Pilote <span>sur ${sel.brand} ${sel.name}</span></h2>
+        <div class="car-act"><button class="btn ghost" id="r-back">← Retour au garage</button></div>
+        <div class="rparts">${tabs}</div>
+        <div class="paint">${part.icon} ${part.name} : ${sw}</div>
+        <div class="paint-act">${cost
+          ? `<button class="btn buy ${save.money >= cost ? '' : 'no'}" id="r-buy">Acheter ${changed.length > 1 ? 'ces ' + changed.length + ' couleurs' : 'cette couleur'} — ${fmt(cost)} $</button><button class="btn ghost small" id="r-cancel">Annuler</button>`
+          : `<span class="muted">Choisis une partie puis touche une couleur pour la voir sur le pilote (${RIDER_PRICE} $ par partie modifiée).</span>`}</div>
+        </div>
+        <div class="wallet">${fmt(save.money)} $</div>
+      </div>`;
+    root.querySelectorAll('[data-part]').forEach((el) =>
+      el.addEventListener('click', () => {
+        this.gPart = el.dataset.part;
+        this.renderMenu();
+      }),
+    );
+    root.querySelectorAll('[data-rcol]').forEach((el) =>
+      el.addEventListener('click', () => {
+        const c = el.dataset.rcol;
+        if (c === R[part.key]) delete this.gRider[part.key];
+        else this.gRider[part.key] = c;
+        g.previewRider(this.gRider);
+        this.renderMenu();
+      }),
+    );
+    const back = root.querySelector('#r-back');
+    back.addEventListener('click', () => {
+      this.gRiderOpen = false;
+      this.gRider = {};
+      g.previewRider(null);
+      this.renderMenu();
+    });
+    const buy = root.querySelector('#r-buy');
+    if (buy)
+      buy.addEventListener('click', () => {
+        if (save.money < cost) {
+          this.toast("Pas assez d'argent", `Il te faut ${fmt(cost)} $`, 'bad');
+          return;
+        }
+        const ch = {};
+        for (const P of changed) ch[P.key] = this.gRider[P.key];
+        if (g.buyRider(ch, cost)) this.toast('Tenue achetée', changed.map((P) => P.name).join(', '), 'good');
+        this.gRider = {};
+        this.renderMenu();
+      });
+    const cancel = root.querySelector('#r-cancel');
+    if (cancel)
+      cancel.addEventListener('click', () => {
+        this.gRider = {};
+        g.previewRider(null);
+        this.renderMenu();
+      });
+  }
+
   renderGarage(root) {
     const g = this.game;
     const save = g.save;
@@ -376,16 +453,11 @@ export class UI {
     // bloc peinture
     let paintHtml;
     if (sel.bike) {
-      // moto : couleur du casque (le même casque pour toutes les motos)
-      const helm = save.helmet;
-      const hs = PAINTS.map(
-        (p) => `<button class="swatch ${this.gHelmet === p ? 'sel' : ''} ${helm === p ? 'cur' : ''}" style="background:${p}" data-helmet="${p}" title="${helm === p ? 'Couleur actuelle' : 'Voir cette couleur'}"></button>`,
-      ).join('');
-      const canBuy = this.gHelmet && this.gHelmet !== helm;
-      paintHtml = `<div class="paint">🪖 Casque : ${hs}</div>
-        <div class="paint-act">${canBuy
-          ? `<button class="btn buy ${save.money >= HELMET_PRICE ? '' : 'no'}" id="g-helmet">Acheter ce casque — ${HELMET_PRICE} $</button><button class="btn ghost small" id="g-helmet-cancel">Annuler</button>`
-          : '<span class="muted">Touche une couleur pour la voir sur le casque du pilote.</span>'}</div>`;
+      // moto : tenue du pilote (la même pour toutes les motos), personnalisée dans le menu Pilote
+      const R = save.rider;
+      const dots = RIDER_PARTS.map((P) => `<i class="rdot" style="background:${R[P.key]}" title="${P.name}"></i>`).join('');
+      paintHtml = `<div class="paint">🪖 Pilote : ${dots}</div>
+        <div class="paint-act"><button class="btn" id="g-rider">🎨 Personnaliser le pilote</button></div>`;
     } else if (!paintable) paintHtml = '<div class="paint">Livrée d\'origine (non repeignable)</div>';
     else if (!owned) paintHtml = `<div class="paint">Peinture : achète d'abord cette voiture pour la repeindre.</div>`;
     else {
@@ -395,6 +467,7 @@ export class UI {
           ? `<button class="btn buy ${save.money >= 500 ? '' : 'no'}" id="g-paint">Acheter cette peinture — 500 $</button><button class="btn ghost small" id="g-paint-cancel">Annuler</button>`
           : '<span class="muted">Touche une couleur pour la voir sur la voiture.</span>'}</div>`;
     }
+    if (sel.bike && this.gRiderOpen) return this.renderRider(root, sel);
     root.innerHTML = `
       <div class="garage-top">
         <div><h2>${sel.brand} <span>${sel.name}</span></h2>
@@ -427,35 +500,16 @@ export class UI {
         const pick = L.find((c) => c.id === save.current) || L.find((c) => save.owned.includes(c.id)) || L[0];
         this.gSel = pick.id;
         this.gPaint = null;
-        this.gHelmet = null;
+        this.gRider = {};
         g.previewCar(this.gSel);
         this.renderMenu();
       }),
     );
-    // casque : aperçu puis achat
-    root.querySelectorAll('[data-helmet]').forEach((el) =>
-      el.addEventListener('click', () => {
-        this.gHelmet = el.dataset.helmet === save.helmet ? null : el.dataset.helmet;
-        g.previewHelmet(this.gHelmet || save.helmet);
-        this.renderMenu();
-      }),
-    );
-    const hb = root.querySelector('#g-helmet');
-    if (hb)
-      hb.addEventListener('click', () => {
-        if (save.money < HELMET_PRICE) {
-          this.toast('Pas assez d\'argent', `Le casque coûte ${HELMET_PRICE} $`, 'bad');
-          return;
-        }
-        if (g.buyHelmet(this.gHelmet, HELMET_PRICE)) this.toast('Casque acheté', 'Nouvelle couleur de casque', 'good');
-        this.gHelmet = null;
-        this.renderMenu();
-      });
-    const hc = root.querySelector('#g-helmet-cancel');
-    if (hc)
-      hc.addEventListener('click', () => {
-        this.gHelmet = null;
-        g.previewHelmet(save.helmet);
+    const rb = root.querySelector('#g-rider');
+    if (rb)
+      rb.addEventListener('click', () => {
+        this.gRiderOpen = true;
+        this.gRider = {};
         this.renderMenu();
       });
     // sélection d'une voiture : aperçu 3D

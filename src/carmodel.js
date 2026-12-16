@@ -17,26 +17,26 @@ export function buildCarVisual(def, color, ctx) {
   }
   if (def.model === 'f458') return buildF458(ctx.template, def, color || def.color, A.ao);
   const v = buildRealCar(ctx.template, def, color, A.ao);
-  if (def.bike) addRider(v, def, ctx.helmet);
+  if (def.bike) addRider(v, def, ctx.rider || {});
   return v;
 }
 
 // moto : pilote sur la selle, caméras (casque / au-dessus du réservoir), roues avant / arrière de la physique
-function addRider(v, def, helmet) {
-  const r = buildRider(def, helmet || '#c8102e');
+function addRider(v, def, colors) {
+  const r = buildRider(def, colors);
   v.root.add(r.group);
   v.rider = r.group;
-  v.helmetMats = r.helmetMats;
+  v.riderMats = r.mats;
   v.cams = { interior: r.eye, hood: new THREE.Vector3(0, def.rider.bars[1] + 0.12, def.rider.bars[0] + 0.05) };
   v.wheelMap = [0, 2]; // roue avant du modèle = roue 0 de la physique, roue arrière = roue 2
   v.exhausts = [new THREE.Vector3(0.18, 0.45, def.len / 2 - 0.25)];
   if (v.fill) v.fill.intensity = 0;
 }
 
-// couleur du casque (et des rappels sur la combinaison)
-export function setHelmetColor(v, color) {
-  if (!v || !v.helmetMats) return;
-  for (const m of v.helmetMats) m.color.set(color);
+// couleurs de la tenue du pilote (aperçu en direct dans le menu Pilote)
+export function setRiderColors(v, colors) {
+  if (!v || !v.riderMats) return;
+  for (const k in v.riderMats) if (colors[k]) v.riderMats[k].color.set(colors[k]);
 }
 
 export function disposeVisual(v) {
@@ -45,4 +45,10 @@ export function disposeVisual(v) {
   v.root.traverse((o) => {
     if (o.isMesh && o.userData.ownGeometry) o.geometry.dispose();
   });
+  if (v.rider)
+    v.rider.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry.dispose();
+      o.material.dispose();
+    });
 }
