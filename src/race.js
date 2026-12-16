@@ -1,7 +1,7 @@
 // Course : un tour de 5 km (ville, aéroport, tronçon d'autoroute, Stunt Park, retour en ville), contre 3 pilotes.
 // Départ : rouler sur le rond jaune (trottoir de la rue est, ou « Course 🏁 » dans la carte), choisir la
 // difficulté, puis compte à rebours 5 -> 0 avec 5 feux rouges qui passent au vert au départ.
-// Gains selon la place : 1er 5 000 $, 2e 3 000 $, 3e 2 000 $ (facile -25 %, normal, difficile +15 %).
+// Gains selon la place : 1er 5 000 $, 2e 3 000 $, 3e 2 000 $ (facile -15 %, normal, difficile +15 %).
 // Les adversaires ne dépassent jamais la vitesse max de la voiture du joueur. Ce sont des voitures
 // « fantômes » : elles ne bloquent pas et ne poussent pas le joueur.
 import * as THREE from 'three';
@@ -12,16 +12,16 @@ import { loadRealModel } from './realcar.js';
 import { RACE_START, RACE_WAYPOINTS, buildRacePath } from './raceroute.js';
 
 export const RACE_LAPS = 1; // un seul grand tour : ville + autoroute (voir raceroute.js)
-export const RACE_PRIZES = [5000, 3000, 2000]; // normal (facile -25 %, difficile +15 %)
+export const RACE_PRIZES = [5000, 3000, 2000]; // normal (facile -15 %, difficile +15 %)
 // difficulté : gains et niveau des adversaires (vitesse max, accélération, vitesse en virage, rattrapage)
 export const RACE_LEVELS = {
   // Performances des adversaires (indépendantes de la voiture du joueur, mais vitesse max toujours plafonnée à
   // celle de sa voiture) : vmax km/h, acc m/s², lat = adhérence en virage, brake = freinage (facile tôt,
-  // difficile très tard). Réglées pour un tour en 2:06 (facile), 2:02 (normal), 1:58 (difficile) quand la
+  // difficile très tard). Réglées pour un tour en 1:42 (facile), 1:32 (normal), 1:22 (difficile) quand la
   // voiture du joueur est assez rapide pour ne pas les brider.
-  easy: { name: 'Facile', gain: 0.75, vmax: 300, acc: 8.1, lat: 9.1, band: 1.1, brake: 9, floorK: 0.9 },
-  normal: { name: 'Normal', gain: 1, vmax: 305, acc: 8.35, lat: 9.25, band: 1.25, brake: 12, floorK: 0.95 },
-  hard: { name: 'Difficile', gain: 1.15, vmax: 310, acc: 8.75, lat: 9.65, band: 1.5, brake: 15, floorK: 1 },
+  easy: { name: 'Facile', gain: 0.85, vmax: 365, acc: 12.5, lat: 14.6, band: 1.1, brake: 11, floorK: 1.12 },
+  normal: { name: 'Normal', gain: 1, vmax: 395, acc: 14.6, lat: 17.7, band: 1.25, brake: 16, floorK: 1.27 },
+  hard: { name: 'Difficile', gain: 1.15, vmax: 430, acc: 17.6, lat: 22.8, band: 1.5, brake: 20.5, floorK: 1.43 },
 };
 export const racePrize = (place, lv) => Math.round(((RACE_PRIZES[place] || 0) * RACE_LEVELS[lv].gain) / 10) * 10;
 const START = RACE_START; // ligne de départ / d'arrivée (rue est, vers le nord)
