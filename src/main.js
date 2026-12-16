@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { CARS, carById, SUSP, MODEL_Y } from './cars.js';
 import { Vehicle } from './vehicle.js';
-import { buildCarVisual, disposeVisual } from './carmodel.js';
+import { buildCarVisual, disposeVisual, setHelmetColor } from './carmodel.js';
 import { loadAssets } from './assets.js';
 import { parseGLB, loadAllModels } from './carglb.js';
 import { loadRealModel, isModelLoaded } from './realcar.js';
@@ -33,6 +33,19 @@ let gameRef = null;
 const writeSave = (s) => {
   if (!gameRef || !gameRef.noSave) writeSaveRaw(s);
 };
+
+// incline un groupe (moto) autour de la ligne de contact au sol (repère local : avant = -Z, sol à MODEL_Y)
+const _leanQ = new THREE.Quaternion();
+const _leanP = new THREE.Vector3();
+const _leanZ = new THREE.Vector3(0, 0, 1);
+export function leanGroup(g, angle) {
+  _leanQ.setFromAxisAngle(_leanZ, angle);
+  _leanP.set(0, MODEL_Y, 0);
+  const moved = _leanP.clone().applyQuaternion(_leanQ);
+  _leanP.sub(moved).applyQuaternion(g.quaternion); // décalage pour garder le point de contact en place
+  g.position.add(_leanP);
+  g.quaternion.multiply(_leanQ);
+}
 
 class Game {
   constructor() {
@@ -458,7 +471,7 @@ class Game {
   }
 
   buildModel(def, color, template = this.template) {
-    const visual = buildCarVisual(def, color, { assets: this.assets, imported: this.imported, template });
+    const visual = buildCarVisual(def, color, { assets: this.assets, imported: this.imported, template, helmet: this.save.helmet });
     visual.paintOrig = visual.paint.map((mt) => mt.color.clone()); // couleur enregistrée (pour annuler un aperçu)
     const group = new THREE.Group();
     visual.root.position.y = MODEL_Y;
@@ -506,9 +519,24 @@ class Game {
     if (!this.model || !this.car) return;
     if (this.model.id !== this.car.def.id) this.swapVisual(this.car.def, this.save.colors[this.car.def.id] || null, this.template);
     else this.previewPaint(null);
+    this.previewHelmet(null); // casque : couleur enregistrée
   }
 
   // Aperçu d'une couleur sur la voiture affichée (null = couleur enregistrée)
+  // casque du pilote (motos) : aperçu et achat
+  previewHelmet(color) {
+    setHelmetColor(this.model.visual, color || this.save.helmet);
+  }
+
+  buyHelmet(color, price) {
+    if (!color || this.save.money < price) return false;
+    this.save.money -= price;
+    this.save.helmet = color;
+    setHelmetColor(this.model.visual, color);
+    writeSave(this.save);
+    return true;
+  }
+
   previewPaint(color) {
     const v = this.model.visual;
     v.paint.forEach((mt, i) => mt.color.copy(color ? new THREE.Color(color) : v.paintOrig[i]));
@@ -917,10 +945,21 @@ class Game {
     }, { passive: true });
   }
 
+  // moto : elle penche dans les virages (comme une vraie), autour de la ligne de contact des roues
+  leanBike(g, b) {
+    const car = this.car;
+    const up = car.axes().up;
+    const yawRate = b.angularVelocity.x * up.x + b.angularVelocity.y * up.y + b.angularVelocity.z * up.z;
+    const target = car.groundContacts >= 2 ? Math.max(-0.85, Math.min(0.85, Math.atan((car.speed * yawRate) / 9.81))) : this.bikeLean || 0;
+    this.bikeLean = (this.bikeLean || 0) + (target - (this.bikeLean || 0)) * Math.min(1, (this.lastDt || 0.016) * 8);
+    leanGroup(g, this.bikeLean);
+  }
+
   applyCameraVisibility() {
     if (!this.model) return;
     const inside = this.camMode === 3;
     const v = this.model.visual;
+    if (v.rider) v.rider.visible = !inside; // vue casque : on ne voit pas son propre casque
     if (v.fill) v.fill.intensity = inside ? (v.fill.userData.on ?? 0.35) : 0;
     for (const m of v.glass) {
       if (m.userData.baseOpacity === undefined) m.userData.baseOpacity = m.opacity;
@@ -953,6 +992,11 @@ class Game {
       const far = mode === 1;
       let dist = far ? 11 : 6.3;
       let height = far ? 3.8 : 2.2;
+      if (this.car.def.bike) {
+        // moto : caméra plus proche (le véhicule est plus petit)
+        dist *= 0.72;
+        height *= 0.78;
+      }
       let yaw = this.camHeading;
       let pitchExtra = 0;
       const lookingAround = this.orbit.drag || this.time - this.orbit.lastMove < 1.5;
@@ -1035,14 +1079,17 @@ class Game {
     g.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
     const v = this.car.vehicle;
     const vis = this.model.visual;
+    if (this.car.def.bike) this.leanBike(g, b);
     for (let i = 0; i < 4; i++) {
-      const wi = v.wheelInfos[i];
+      const pi = vis.wheelMap ? vis.wheelMap[i] : i; // moto : roue avant = 0, arrière = 2
+      if (pi === undefined) continue;
+      const wi = v.wheelInfos[pi];
       const w = vis.wheels[i];
       const c = vis.centers[i];
       if (!w) continue;
       w.pivot.position.set(c.x, c.y + (SUSP.staticLen - wi.suspensionLength), c.z);
       w.pivot.rotation.y = wi.steering;
-      w.spin.rotation.x = -this.car.wheelSpin[i];
+      w.spin.rotation.x = -this.car.wheelSpin[pi];
     }
     if (vis.steering) vis.steering.rotation.z = -this.car.steer * 4;
     this.updateShadow();
@@ -1219,6 +1266,7 @@ class Game {
   // ---------------- Boucle ----------------
   frame() {
     let dt = Math.min(this.clock.getDelta(), 0.1);
+    this.lastDt = dt;
     this.time += dt;
     const I = this.input;
     // raccourcis

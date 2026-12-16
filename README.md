@@ -102,7 +102,9 @@ arbres enneigés. Mettre `false` pour revenir à l'herbe.
   rue x = -70, route nord, aéroport, tronçon d'autoroute (nord et est), Stunt Park, retour en ville
   (tracé dans `src/raceroute.js`).
 - Les adversaires ne dépassent **jamais la vitesse max de la voiture du joueur**.
-- Gains : **1er 5 000 $, 2e 3 000 $, 3e 2 000 $** — Facile −25 %, Normal, Difficile +15 %.
+- Gains : **1er 5 000 $, 2e 3 000 $, 3e 2 000 $** — Facile −15 %, Normal, Difficile +15 %.
+- Tour des adversaires : environ **1:42** en Facile, **1:32** en Normal, **1:22** en Difficile.
+- **En moto, on court contre 3 motos** (Ducato Panigalo, Kawazaki ZX-6R, Kawazaki H2R) qui penchent dans les virages.
 - Course annulée si on se téléporte, change de voiture ou quitte le circuit.
 
 ## 💰 Argent & progression
@@ -123,6 +125,14 @@ arbres enneigés. Mettre `false` pour revenir à l'herbe.
   **empattement et voies mesurés sur le modèle 3D**. Les roues tournent, braquent et suivent la suspension.
 - Caméras capot et intérieure placées automatiquement (pare-brise détecté sur le modèle), habitacle éclairé.
 - Garage : la voiture est affichée en 3D à côté du menu (couleur visible en direct). Peinture personnalisable (sauf livrées de course d'origine : R-8, MC, P-1 GTR, One Pro).
+
+## 🏍️ Motos
+
+- **10 motos en vrais modèles 3D** dans l'onglet **🏍️ Motos** du garage (onglet **🚗 Voitures** à côté) :
+  KTN 450 Cross · Hondo CRF 450 · Moto Rétro Café Racer · Kawazaki Ninjo ZX-6R · Suzuko GSX-R 750 · Ducato Supersporto ·
+  Suzuko Hayabuza · Ducato Panigalo V4 SP · Kanedo Akiro · Kawazaki Ninjo H2R.
+- Un pilote (combinaison, gants, bottes, casque) est assis sur la moto et penche dans les virages.
+- **Casque personnalisable** : choisis une couleur dans le garage (aperçu en direct), **300 $** la couleur.
 
 ## 🚘 Ajouter d'autres modèles 3D
 
@@ -156,6 +166,19 @@ Modèles 3D sous licence **CC-BY 4.0** (https://creativecommons.org/licenses/by/
 | LaFerrano | [2014 Ferrari LaFerrari](https://sketchfab.com/3d-models/2014-ferrari-laferrari-8b46fa49718647de846387ef4c1e95b3) | Ddiaz Design |
 | Paganelli Huayna | [Pagani Huayra [Free]](https://sketchfab.com/3d-models/pagani-huayra-free-c2d61a9f53a54a229547bb76e4b71e25) | Black Snow |
 | Kronigsberg One Pro | [Koenigsegg One Pro](https://sketchfab.com/3d-models/koenigsegg-one-pro-26d50f742f3241f5a36081d93205c764) | Allay Design |
+
+| Moto (jeu) | Modèle d'origine | Auteur |
+|---|---|---|
+| Kawazaki Ninjo H2R | [Kawasaki Ninja H2 [free]](https://sketchfab.com/3d-models/kawasaki-ninja-h2-free-0ab38d6e39664b25bfaf9f5c3e0c767c) | Anshuman dutta |
+| Kawazaki Ninjo ZX-6R | [Kawasaki ninja ZX-6R](https://sketchfab.com/3d-models/kawasaki-ninja-zx-6r-4af2b6840b8045a5af5e8df8a85f04fa) | valvetin |
+| Ducato Panigalo V4 SP | [2021 Ducati Panigale V4 SP](https://sketchfab.com/3d-models/2021-ducati-panigale-v4-sp-8c0632e4c54249758114490390f0b73f) | Gratisphile |
+| Suzuko Hayabuza | [Suzuki Hayabusa](https://sketchfab.com/3d-models/suzuki-hayabusa-121f40c2c0974fb08823f3bd93c578fe) | JUSTGAME |
+| Suzuko GSX-R 750 | [suzuki gsx 750 Bike 3D model](https://sketchfab.com/3d-models/suzuki-gsx-750-bike-3d-model-23a81cec59b24849bcc96027fd2871a7) | nouter2077 |
+| Ducato Supersporto | [Sports Bike](https://sketchfab.com/3d-models/sports-bike-a80259b859c842d5824c25c61e0fc421) | Futurealiti |
+| Kanedo Akiro | [Akira Bike](https://sketchfab.com/3d-models/akira-bike-a5b1dc49808b40a9b94f9a4a3073d548) | Ryanwill679 |
+| Moto Rétro Café Racer | [motorcycle](https://sketchfab.com/3d-models/motorcycle-d3077af5fcf8464c884c6c1d611ff69b) | Chenchanchong |
+| Hondo CRF 450 | [(FREE) Honda CRF 450](https://sketchfab.com/3d-models/free-honda-crf-450-c80f0e732e844580af412958c9d67315) | Jacobdesigns |
+| KTN 450 Cross | [KTM Dirt Bike](https://sketchfab.com/3d-models/ktm-dirt-bike-e31415580d7a4a0d95ebd53895566b8f) | OCTbuilds |
 
 - Textures herbe, carbone et ombre de voiture : exemples de [three.js](https://github.com/mrdoob/three.js) (MIT).
 

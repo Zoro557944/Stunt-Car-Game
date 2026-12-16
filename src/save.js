@@ -5,7 +5,7 @@
 //   nouveaux réglages ou statistiques (les valeurs manquantes sont complétées, rien n'est effacé) ;
 // - code de sauvegarde à copier / coller (Options) pour changer d'appareil ou de navigateur.
 import { newStats } from './quests.js';
-import { CARS, PAINTS } from './cars.js';
+import { CARS, VEHICLES, PAINTS } from './cars.js';
 import { buildQuests, ensureDaily } from './quests.js';
 
 const KEY = 'stuntcar_save_v1'; // nom inchangé : les parties existantes sont reprises telles quelles
@@ -28,6 +28,7 @@ export function defaultSave() {
     ownedAll: ['cayman'],
     current: 'cayman',
     colors: {},
+    helmet: '#c8102e', // couleur du casque de moto
     stats: newStats(),
     questsDone: {},
     starsFound: {},
@@ -45,6 +46,7 @@ export function normalizeSave(data) {
   s.stats = { ...def.stats, ...(data.stats || {}) };
   s.settings = { ...def.settings, ...(data.settings || {}) };
   s.colors = { ...(data.colors || {}) };
+  s.helmet = typeof data.helmet === 'string' && /^#[0-9a-f]{6}$/i.test(data.helmet) ? data.helmet : def.helmet;
   s.questsDone = { ...(data.questsDone || {}) };
   s.starsFound = { ...(data.starsFound || {}) };
   const m = Number(data.money);
@@ -52,7 +54,7 @@ export function normalizeSave(data) {
   // toutes les voitures achetées, même celles absentes de cette version du jeu (elles reviennent si on les remet)
   const all = new Set([...(Array.isArray(data.ownedAll) ? data.ownedAll : []), ...(Array.isArray(data.owned) ? data.owned : []), 'cayman']);
   s.ownedAll = [...all];
-  s.owned = s.ownedAll.filter((id) => CARS.some((c) => c.id === id));
+  s.owned = s.ownedAll.filter((id) => VEHICLES.some((c) => c.id === id)); // voitures et motos
   if (!s.owned.includes('cayman')) s.owned.unshift('cayman');
   if (!s.owned.includes(s.current)) s.current = s.owned[0];
   s.savedAt = Number(data.savedAt) || 0;
@@ -251,9 +253,11 @@ function unb64(str) {
 // de seconde près), toits, zones, distances par marque, quêtes du jour en cours. Les réglages restent ceux
 // de l'appareil. Chaque nombre prend juste la place dont il a besoin (codage Exp-Golomb).
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-const CODE_V = 2;
+const CODE_V = 3; // 3 : voitures + motos + couleur du casque (les codes v2 restent acceptés)
+// liste des véhicules, bits pour les véhicules possédés / le véhicule choisi / l'index d'une peinture, selon la version
+const verInfo = (v) =>
+  v >= 3 ? { list: VEHICLES, own: 40, cur: 6, idx: 6, brands: [...new Set(VEHICLES.map((c) => c.brand))] } : { list: CARS, own: 24, cur: 5, idx: 5, brands: [...new Set(CARS.map((c) => c.brand))] };
 const N_STARS = 40; // étoiles de la carte
-const N_CARS = 24; // place pour de futures voitures
 const ZONE_IDS = ['park', 'city', 'airport', 'stunt', 'dirt', 'hills', 'bowl', 'country'];
 const FREE_GROUPS = ['roof', 'zone', 'brand', 'z']; // quêtes indépendantes (les autres sont des paliers)
 // statistiques numériques : [clé, échelle]
@@ -348,13 +352,20 @@ const sig30 = (bits) => parseInt(sign('code|' + bits).slice(0, 6), 36) % 2 ** 30
 const bitsFor = (n) => Math.ceil(Math.log2(n + 1));
 
 export function exportCode(save) {
-  const { groups, byKey, roofIds, brands } = questInfo();
+  const { groups, byKey, roofIds } = questInfo();
+  const VI = verInfo(CODE_V);
+  const LIST = VI.list;
+  const brands = VI.brands;
   const S = save.stats || {};
   const w = new BitW();
   w.u(CODE_V, 3);
   w.eg(save.money);
-  w.u(CARS.reduce((m, c, i) => (save.owned.includes(c.id) ? m | (1 << i) : m), 0), N_CARS);
-  w.u(Math.max(0, CARS.findIndex((c) => c.id === save.current)), 5);
+  let ownBits = 0n;
+  LIST.forEach((c, i) => {
+    if (save.owned.includes(c.id)) ownBits |= 1n << BigInt(i);
+  });
+  w.big(ownBits, VI.own);
+  w.u(Math.max(0, LIST.findIndex((c) => c.id === save.current)), VI.cur);
   let st = 0n;
   for (let i = 0; i < N_STARS; i++) if (save.starsFound[i]) st |= 1n << BigInt(i);
   w.big(st, N_STARS);
@@ -365,22 +376,23 @@ export function exportCode(save) {
     else w.u(ids.filter((id) => save.questsDone[id]).length, bitsFor(ids.length));
   }
   // peintures : liste courte ou toutes les voitures, le plus court des deux
-  const pal = CARS.map((c) => (save.owned.includes(c.id) ? PAINTS.indexOf(String(save.colors[c.id] || '').toLowerCase()) + 1 : 0));
+  const pal = LIST.map((c) => (save.owned.includes(c.id) ? PAINTS.indexOf(String(save.colors[c.id] || '').toLowerCase()) + 1 : 0));
   const used = pal.map((k, i) => [i, k]).filter(([, k]) => k > 0);
-  const denseBits = bitsFor(17 ** CARS.length - 1);
-  if (5 + used.length * 9 <= denseBits) {
+  const denseBits = bitsFor(17 ** LIST.length - 1);
+  if (6 + used.length * (VI.idx + 4) <= denseBits) {
     w.u(0, 1);
-    w.u(used.length, 5);
+    w.u(used.length, 6);
     for (const [i, k] of used) {
-      w.u(i, 5);
+      w.u(i, VI.idx);
       w.u(k - 1, 4);
     }
   } else {
     w.u(1, 1);
     let v = 0n;
-    for (let i = CARS.length - 1; i >= 0; i--) v = v * 17n + BigInt(pal[i]);
+    for (let i = LIST.length - 1; i >= 0; i--) v = v * 17n + BigInt(pal[i]);
     w.big(v, denseBits);
   }
+  w.u(PAINTS.indexOf(String(save.helmet || '').toLowerCase()) + 1, 5); // couleur du casque
   for (const [k, sc] of STAT_Q) w.eg((S[k] || 0) * sc);
   for (const id of roofIds) w.eg((S.roofs || {})[id] || 0);
   for (const z of ZONE_IDS) w.u((S.zones || {})[z] ? 1 : 0, 1);
@@ -445,14 +457,18 @@ function importCompact(code) {
 }
 
 function readCompact(all) {
-  const { groups, byKey, roofIds, brands } = questInfo();
+  const { groups, byKey, roofIds } = questInfo();
   const r = new BitR(all);
-  if (r.u(3) !== CODE_V) throw new Error('Code invalide');
+  const ver = r.u(3);
+  if (ver !== 2 && ver !== 3) throw new Error('Code invalide');
+  const VI = verInfo(ver);
+  const LIST = VI.list;
+  const brands = VI.brands;
   const s = defaultSave();
   const S = s.stats;
   s.money = r.eg();
-  const owned = r.u(N_CARS);
-  const cur = r.u(5);
+  const owned = r.big(VI.own);
+  const cur = r.u(VI.cur);
   const st = r.big(N_STARS);
   const qdone = [];
   for (const g of groups) {
@@ -460,19 +476,23 @@ function readCompact(all) {
     if (FREE_GROUPS.includes(g)) for (const id of ids) r.u(1) && qdone.push(id);
     else qdone.push(...ids.slice(0, r.u(bitsFor(ids.length))));
   }
-  const pal = new Array(CARS.length).fill(0);
+  const pal = new Array(LIST.length).fill(0);
   if (r.u(1) === 0) {
-    const n = r.u(5);
+    const n = r.u(ver >= 3 ? 6 : 5);
     for (let k = 0; k < n; k++) {
-      const i = r.u(5);
+      const i = r.u(VI.idx);
       pal[i] = r.u(4) + 1;
     }
   } else {
-    let v = r.big(bitsFor(17 ** CARS.length - 1));
-    for (let i = 0; i < CARS.length; i++) {
+    let v = r.big(bitsFor(17 ** LIST.length - 1));
+    for (let i = 0; i < LIST.length; i++) {
       pal[i] = Number(v % 17n);
       v /= 17n;
     }
+  }
+  if (ver >= 3) {
+    const hk = r.u(5);
+    if (hk > 0 && PAINTS[hk - 1]) s.helmet = PAINTS[hk - 1];
   }
   for (const [k, sc] of STAT_Q) S[k] = r.eg() / sc;
   for (const id of roofIds) {
@@ -523,15 +543,15 @@ function readCompact(all) {
   if (r.u(30) !== sig30(body)) throw new Error('Code invalide ou modifié');
   // reste du code : seulement les bits de remplissage (zéros)
   if (/1/.test(all.slice(r.p))) throw new Error('Code invalide ou modifié');
-  s.owned = CARS.filter((c, i) => owned & (1 << i)).map((c) => c.id);
+  s.owned = LIST.filter((c, i) => (owned >> BigInt(i)) & 1n).map((c) => c.id);
   if (!s.owned.includes('cayman')) s.owned.unshift('cayman');
   s.ownedAll = [...s.owned];
-  s.current = CARS[cur] && s.owned.includes(CARS[cur].id) ? CARS[cur].id : s.owned[0];
+  s.current = LIST[cur] && s.owned.includes(LIST[cur].id) ? LIST[cur].id : s.owned[0];
   for (let i = 0; i < N_STARS; i++) if ((st >> BigInt(i)) & 1n) s.starsFound[i] = true;
   S.stars = Object.keys(s.starsFound).length;
   for (const id of qdone) s.questsDone[id] = true;
   pal.forEach((k, i) => {
-    if (k > 0 && CARS[i] && PAINTS[k - 1]) s.colors[CARS[i].id] = PAINTS[k - 1];
+    if (k > 0 && LIST[i] && PAINTS[k - 1]) s.colors[LIST[i].id] = PAINTS[k - 1];
   });
   if (daily) s.daily = daily;
   return s;

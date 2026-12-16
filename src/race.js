@@ -43,6 +43,12 @@ const BOTS = [
   { name: 'Sacha', car: 'huracan', color: '#1d6bff', s: -4, lane: 3.2, k: 0.975, spread: 1.2 },
   { name: 'Nina', car: 'f488', color: '#c40018', s: -14, lane: -3.2, k: 1, spread: 0 },
 ];
+// course en moto : les adversaires sont aussi à moto (casques de couleur)
+const BIKE_BOTS = [
+  { name: 'Léo', car: 'b_panigale', color: null, helmet: '#111111', s: -4, lane: -3.2, k: 0.95, spread: -1.2 },
+  { name: 'Sacha', car: 'b_zx6r', color: null, helmet: '#1d6bff', s: -4, lane: 3.2, k: 0.975, spread: 1.2 },
+  { name: 'Nina', car: 'b_h2r', color: null, helmet: '#ffd400', s: -14, lane: -3.2, k: 1, spread: 0 },
+];
 const ORD = ['1er', '2e', '3e', '4e'];
 
 function ord(i) {
@@ -366,13 +372,17 @@ export class Race {
   }
 
   // charge les voitures des adversaires (une fois, quand on approche de la grille)
-  preload() {
-    if (this.loading) return this.loading;
-    this.loading = Promise.all(
-      BOTS.map(async (b) => {
+  preload(kind) {
+    kind = kind || (this.game.car && this.game.car.def.bike ? 'bike' : 'car');
+    this.loadingBy = this.loadingBy || {};
+    this.modelsBy = this.modelsBy || {};
+    if (this.loadingBy[kind]) return this.loadingBy[kind];
+    const list = kind === 'bike' ? BIKE_BOTS : BOTS;
+    const p = Promise.all(
+      list.map(async (b) => {
         const def = carById(b.car);
         const template = await loadRealModel(b.car);
-        const visual = buildCarVisual(def, b.color, { assets: this.game.assets, template });
+        const visual = buildCarVisual(def, b.color, { assets: this.game.assets, template, helmet: b.helmet });
         const group = new THREE.Group();
         visual.root.position.y = 0;
         group.add(visual.root);
@@ -380,9 +390,15 @@ export class Race {
         this.game.scene.add(group);
         return { ...b, def, group, visual };
       }),
-    ).then((list) => (this.models = list));
-    this.loading.catch(() => (this.loading = null));
-    return this.loading;
+    ).then((l) => (this.modelsBy[kind] = l));
+    this.loadingBy[kind] = p;
+    p.catch(() => (this.loadingBy[kind] = null));
+    return p;
+  }
+
+  get loading() {
+    const kind = this.game.car && this.game.car.def.bike ? 'bike' : 'car';
+    return this.loadingBy && this.loadingBy[kind];
   }
 
   // rond jaune de départ (sur le trottoir)
@@ -653,8 +669,10 @@ export class Race {
     this.state = 'count';
     this.count = 5.999;
     this.lastCount = 7;
+    const kind = G.car.def.bike ? 'bike' : 'car';
+    this.carId = G.car.def.id; // (sinon l'ancien véhicule de la course précédente annule celle-ci)
     try {
-      await this.preload();
+      await this.preload(kind);
     } catch (e) {
       this.state = 'idle';
       this.block = true;
@@ -674,7 +692,7 @@ export class Race {
     const top = c.def.top / 3.6;
     const LV = RACE_LEVELS[this.level];
     this.carId = c.def.id;
-    this.bots = this.models.map((m) => ({
+    this.bots = this.modelsBy[kind].map((m) => ({
       ...m,
       s: m.s,
       v: 0,
@@ -686,6 +704,7 @@ export class Race {
       floorK: LV.floorK,
       spread: m.spread,
       lane: m.lane,
+      lean: 0,
       done: false,
     }));
     for (const b of this.bots) b.group.visible = true;
@@ -697,7 +716,7 @@ export class Race {
   }
 
   // sur la grille : sa file ; puis il rejoint la trajectoire de course (légèrement décalé selon le pilote)
-  placeBot(b) {
+  placeBot(b, dt = 0) {
     const k = Math.max(0, Math.min(1, (b.s + 14) / 70));
     const g = this.slot(b.s, b.lane);
     const l = this.lineAt(b.s, b.spread);
@@ -707,7 +726,21 @@ export class Race {
     while (dy > Math.PI) dy -= Math.PI * 2;
     while (dy < -Math.PI) dy += Math.PI * 2;
     b.group.position.set(x, this.rideY, z);
-    b.group.rotation.set(0, g.yaw + dy * k, 0);
+    const yaw = g.yaw + dy * k;
+    if (b.def.bike) {
+      // moto : penche dans les virages (comme le joueur) selon vitesse × vitesse de lacet
+      let lean = 0;
+      if (dt > 0 && b.prevYaw !== undefined) {
+        let dyaw = yaw - b.prevYaw;
+        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        const t = Math.max(-0.85, Math.min(0.85, Math.atan((b.v * dyaw) / dt / 9.81)));
+        lean = b.lean + (t - b.lean) * Math.min(1, dt * 8);
+      }
+      b.lean = lean;
+      b.prevYaw = yaw;
+      b.group.rotation.set(0, yaw, lean);
+    } else b.group.rotation.set(0, yaw, 0);
   }
 
   // vitesse visée à l'abscisse s : freinage anticipé avant les virages
@@ -840,7 +873,7 @@ export class Race {
         b.done = true;
         this.finished.push(b.name);
       }
-      this.placeBot(b);
+      this.placeBot(b, dt);
     }
     if (this.ps >= total) {
       this.finish(this.finished.length);

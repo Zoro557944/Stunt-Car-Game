@@ -2,15 +2,21 @@ import { SNOW } from './season.js';
 import { exportCode, importCode, accessHash, ACCESS_HASH } from './save.js';
 import { BUILD_ID } from './version.js';
 // Interface : HUD, compteur, minicarte, menus (garage, quêtes, carte, options).
-import { CARS, PAINTS, CREDITS } from './cars.js';
+import { CARS, BIKES, VEHICLES, PAINTS, CREDITS } from './cars.js';
 import { DAILY_BONUS } from './quests.js';
 import thumbsJpg from '../assets/car_thumbs.jpg';
+import bikeThumbsJpg from '../assets/bike_thumbs.jpg';
 
-// planche de vignettes (5 colonnes x 4 lignes, dans l'ordre de CARS)
+// planches de vignettes : voitures (5 x 4, dans l'ordre de CARS), motos (5 x 2, place donnée par def.thumb)
 const THUMBS = URL.createObjectURL(new Blob([thumbsJpg], { type: 'image/jpeg' }));
+const BIKE_THUMBS = URL.createObjectURL(new Blob([bikeThumbsJpg], { type: 'image/jpeg' }));
 function thumbStyle(i) {
   return `background-image:url(${THUMBS});background-position:${(i % 5) * 25}% ${Math.floor(i / 5) * (100 / 3)}%`;
 }
+function bikeThumbStyle(i) {
+  return `background-image:url(${BIKE_THUMBS});background-size:500% 200%;background-position:${(i % 5) * 25}% ${Math.floor(i / 5) * 100}%`;
+}
+const HELMET_PRICE = 300;
 import { saveModel, deleteModel } from './carglb.js';
 import { SPAWNS, MAP_HALF } from './world.js';
 
@@ -309,6 +315,8 @@ export class UI {
     if (this.tab === 'garage' && was !== 'garage') {
       this.gSel = this.game.save.current;
       this.gPaint = null;
+      this.gHelmet = null;
+      this.gKind = null; // onglet du véhicule actuel
     }
     if (this.tab !== 'garage' && was === 'garage') this.game.endPreview();
     this.el.menu.classList.add('open');
@@ -343,11 +351,15 @@ export class UI {
   renderGarage(root) {
     const g = this.game;
     const save = g.save;
-    if (!this.gSel || !CARS.some((c) => c.id === this.gSel)) this.gSel = save.current;
-    const sel = CARS.find((c) => c.id === this.gSel);
+    if (!this.gSel || !VEHICLES.some((c) => c.id === this.gSel)) this.gSel = save.current;
+    const sel = VEHICLES.find((c) => c.id === this.gSel);
+    // onglet affiché : celui du véhicule sélectionné (ou celui choisi en haut)
+    if (!this.gKind) this.gKind = sel.bike ? 'bike' : 'car';
+    const LIST = this.gKind === 'bike' ? BIKES : CARS;
+    const word = sel.bike ? 'moto' : 'voiture';
     const owned = save.owned.includes(sel.id);
     const isCur = save.current === sel.id;
-    const maxHp = Math.max(...CARS.map((c) => c.hp));
+    const maxHp = Math.max(...LIST.map((c) => c.hp));
     const stat = (label, v, max, txt) =>
       `<div class="st"><span>${label}</span><div class="bar"><i style="width:${Math.min(100, (v / max) * 100)}%"></i></div><b>${txt}</b></div>`;
     const savedColor = save.colors[sel.id] || null;
@@ -358,12 +370,23 @@ export class UI {
     // bouton d'action de la voiture sélectionnée
     let carBtn;
     if (isCur) carBtn = `<button class="btn sel" disabled>✔ Au volant</button>`;
-    else if (owned) carBtn = `<button class="btn" id="g-drive">Conduire cette voiture</button>`;
+    else if (owned) carBtn = `<button class="btn" id="g-drive">Conduire cette ${word}</button>`;
     else carBtn = `<button class="btn buy ${save.money >= sel.price ? '' : 'no'}" id="g-buy">${sel.price === 0 ? 'Obtenir (gratuit)' : 'Acheter — ' + fmt(sel.price) + ' $'}</button>
       ${save.money < sel.price ? `<span class="need">Il te manque ${fmt(sel.price - save.money)} $</span>` : ''}`;
     // bloc peinture
     let paintHtml;
-    if (!paintable) paintHtml = '<div class="paint">Livrée d\'origine (non repeignable)</div>';
+    if (sel.bike) {
+      // moto : couleur du casque (le même casque pour toutes les motos)
+      const helm = save.helmet;
+      const hs = PAINTS.map(
+        (p) => `<button class="swatch ${this.gHelmet === p ? 'sel' : ''} ${helm === p ? 'cur' : ''}" style="background:${p}" data-helmet="${p}" title="${helm === p ? 'Couleur actuelle' : 'Voir cette couleur'}"></button>`,
+      ).join('');
+      const canBuy = this.gHelmet && this.gHelmet !== helm;
+      paintHtml = `<div class="paint">🪖 Casque : ${hs}</div>
+        <div class="paint-act">${canBuy
+          ? `<button class="btn buy ${save.money >= HELMET_PRICE ? '' : 'no'}" id="g-helmet">Acheter ce casque — ${HELMET_PRICE} $</button><button class="btn ghost small" id="g-helmet-cancel">Annuler</button>`
+          : '<span class="muted">Touche une couleur pour la voir sur le casque du pilote.</span>'}</div>`;
+    } else if (!paintable) paintHtml = '<div class="paint">Livrée d\'origine (non repeignable)</div>';
     else if (!owned) paintHtml = `<div class="paint">Peinture : achète d'abord cette voiture pour la repeindre.</div>`;
     else {
       const canBuy = this.gPaint && this.gPaint !== savedColor;
@@ -380,19 +403,61 @@ export class UI {
         </div>
         <div class="wallet">${fmt(save.money)} $</div>
       </div>
-      <div class="cars">${CARS.map((c, i) => {
+      <div class="vkind"><button class="btn ${this.gKind === 'car' ? '' : 'ghost'}" data-kind="car">🚗 Voitures</button><button class="btn ${this.gKind === 'bike' ? '' : 'ghost'}" data-kind="bike">🏍️ Motos</button></div>
+      <div class="cars">${LIST.map((c, i) => {
         const o = save.owned.includes(c.id);
         const cur = save.current === c.id;
         const tag = cur ? '<b class="tag drive">Au volant</b>' : o ? '<b class="tag own">Possédée</b>' : `<b class="tag price">${c.price === 0 ? 'Gratuit' : fmt(c.price) + ' $'}</b>`;
         return `<div class="car ${cur ? 'cur' : ''} ${o ? 'owned' : ''} ${c.id === sel.id ? 'sel' : ''}" data-pick="${c.id}">
-          <div class="car-thumb" style="${thumbStyle(i)}"></div>
+          <div class="car-thumb" style="${c.bike ? bikeThumbStyle(c.thumb) : thumbStyle(i)}"></div>
           <div class="car-name"><small>${c.brand}</small>${c.name}</div>
           ${stat('Puissance', c.hp, maxHp, c.hp + ' ch')}
           ${stat('V. max', c.top, 450, c.top + ' km/h')}
-          ${stat('Adhérence', c.grip - 0.8, 0.55, c.drive)}
-          ${stat('Poids', 2300 - c.mass, 1200, c.mass + ' kg')}
+          ${stat('Adhérence', c.grip - 0.8, 0.55, c.bike ? (c.style === 'cross' ? 'Cross' : 'Route') : c.drive)}
+          ${c.bike ? stat('Poids', 420 - c.mass, 260, c.mass + ' kg') : stat('Poids', 2300 - c.mass, 1200, c.mass + ' kg')}
           ${tag}</div>`;
       }).join('')}</div>`;
+    // onglets Voitures / Motos
+    root.querySelectorAll('[data-kind]').forEach((el) =>
+      el.addEventListener('click', () => {
+        if (this.gKind === el.dataset.kind) return;
+        this.gKind = el.dataset.kind;
+        // on montre le premier véhicule possédé de cet onglet (ou le premier de la liste)
+        const L = this.gKind === 'bike' ? BIKES : CARS;
+        const pick = L.find((c) => c.id === save.current) || L.find((c) => save.owned.includes(c.id)) || L[0];
+        this.gSel = pick.id;
+        this.gPaint = null;
+        this.gHelmet = null;
+        g.previewCar(this.gSel);
+        this.renderMenu();
+      }),
+    );
+    // casque : aperçu puis achat
+    root.querySelectorAll('[data-helmet]').forEach((el) =>
+      el.addEventListener('click', () => {
+        this.gHelmet = el.dataset.helmet === save.helmet ? null : el.dataset.helmet;
+        g.previewHelmet(this.gHelmet || save.helmet);
+        this.renderMenu();
+      }),
+    );
+    const hb = root.querySelector('#g-helmet');
+    if (hb)
+      hb.addEventListener('click', () => {
+        if (save.money < HELMET_PRICE) {
+          this.toast('Pas assez d\'argent', `Le casque coûte ${HELMET_PRICE} $`, 'bad');
+          return;
+        }
+        if (g.buyHelmet(this.gHelmet, HELMET_PRICE)) this.toast('Casque acheté', 'Nouvelle couleur de casque', 'good');
+        this.gHelmet = null;
+        this.renderMenu();
+      });
+    const hc = root.querySelector('#g-helmet-cancel');
+    if (hc)
+      hc.addEventListener('click', () => {
+        this.gHelmet = null;
+        g.previewHelmet(save.helmet);
+        this.renderMenu();
+      });
     // sélection d'une voiture : aperçu 3D
     root.querySelectorAll('[data-pick]').forEach((el) =>
       el.addEventListener('click', () => {

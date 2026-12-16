@@ -27,6 +27,26 @@ export const CARS = [
   { id: 'one', brand: 'Kronigsberg', name: 'One Pro', real: 'Koenigsegg One:1', price: 1100000, hp: 1360, mass: 1360, top: 450, grip: 1.27, drive: 'RWD', color: '#d8d8d8', len: 4.5, wid: 2.27, hgt: 1.11, wb: 2.755, track: 0.895, cz: -0.104, model: 'real', paint: null, eye: [-0.36, 0.93, 0.05] },
 ];
 
+// Motos (vrais modèles 3D CC-BY, chargés comme les voitures). Marques et noms modifiés.
+// bike: true -> physique de moto (2 roues, inclinaison) et pilote avec casque personnalisable.
+// style : sport (pilote couché), cross (debout sur les cale-pieds), cafe (droit), akira (allongé).
+// rider : position de la selle [z, y], du guidon [z, y] et des cale-pieds [z, y] (m, avant = -z).
+// thumb : place dans la planche de vignettes assets/bike_thumbs.jpg.
+export const BIKES = [
+  { id: 'b_ktm', brand: 'KTN', name: '450 Cross', real: 'KTM 450 (motocross)', price: 12000, hp: 63, mass: 190, top: 175, grip: 1.0, drive: 'RWD', color: '#ff6a00', len: 2.18, wid: 0.86, hgt: 1.35, wb: 1.506, model: 'real', paint: null, bike: true, style: 'cross', rider: { seat: [0.1, 0.98], bars: [-0.5, 1.12], pegs: [0.12, 0.42] }, thumb: 9 },
+  { id: 'b_crf', brand: 'Hondo', name: 'CRF 450', real: 'Honda CRF 450 (motocross)', price: 15000, hp: 60, mass: 192, top: 180, grip: 1.0, drive: 'RWD', color: '#d0102a', len: 2.18, wid: 0.76, hgt: 1.27, wb: 1.49, model: 'real', paint: null, bike: true, style: 'cross', rider: { seat: [0.1, 0.96], bars: [-0.48, 1.08], pegs: [0.12, 0.42] }, thumb: 8 },
+  { id: 'b_cafe', brand: 'Moto Rétro', name: 'Café Racer', real: 'Café racer', price: 22000, hp: 48, mass: 250, top: 190, grip: 0.95, drive: 'RWD', color: '#c9a227', len: 2.1, wid: 0.86, hgt: 1.14, wb: 1.446, model: 'real', paint: null, bike: true, style: 'cafe', rider: { seat: [0.22, 0.8], bars: [-0.5, 0.98], pegs: [0.12, 0.38] }, thumb: 7 },
+  { id: 'b_zx6r', brand: 'Kawazaki', name: 'Ninjo ZX-6R', real: 'Kawasaki Ninja ZX-6R', price: 40000, hp: 130, mass: 276, top: 270, grip: 1.08, drive: 'RWD', color: '#3cb043', len: 2.03, wid: 0.88, hgt: 1.11, wb: 1.422, model: 'real', paint: null, bike: true, style: 'sport', rider: { seat: [0.25, 0.83], bars: [-0.42, 0.86], pegs: [0.28, 0.4] }, thumb: 1 },
+  { id: 'b_gsx750', brand: 'Suzuko', name: 'GSX-R 750', real: 'Suzuki GSX-R 750', price: 52000, hp: 150, mass: 270, top: 285, grip: 1.08, drive: 'RWD', color: '#e8e8ea', len: 2.03, wid: 0.78, hgt: 1.14, wb: 1.42, model: 'real', paint: null, bike: true, style: 'sport', rider: { seat: [0.25, 0.83], bars: [-0.42, 0.86], pegs: [0.28, 0.4] }, thumb: 4 },
+  { id: 'b_sport', brand: 'Ducato', name: 'Supersporto', real: 'Sportive (style Ducati SuperSport)', price: 68000, hp: 160, mass: 290, top: 290, grip: 1.1, drive: 'RWD', color: '#c40018', len: 2.05, wid: 0.82, hgt: 1.1, wb: 1.436, model: 'real', paint: null, bike: true, style: 'sport', rider: { seat: [0.26, 0.82], bars: [-0.42, 0.86], pegs: [0.28, 0.4] }, thumb: 5 },
+  { id: 'b_hayabusa', brand: 'Suzuko', name: 'Hayabuza', real: 'Suzuki Hayabusa', price: 95000, hp: 190, mass: 344, top: 320, grip: 1.1, drive: 'RWD', color: '#dfe2e6', len: 2.18, wid: 0.82, hgt: 1.19, wb: 1.494, model: 'real', paint: null, bike: true, style: 'sport', rider: { seat: [0.27, 0.82], bars: [-0.44, 0.88], pegs: [0.3, 0.4] }, thumb: 3 },
+  { id: 'b_panigale', brand: 'Ducato', name: 'Panigalo V4 SP', real: 'Ducati Panigale V4 SP', price: 150000, hp: 220, mass: 275, top: 330, grip: 1.15, drive: 'RWD', color: '#2a2a2e', len: 2.1, wid: 0.8, hgt: 1.18, wb: 1.458, model: 'real', paint: null, bike: true, style: 'sport', rider: { seat: [0.26, 0.85], bars: [-0.43, 0.87], pegs: [0.3, 0.42] }, thumb: 2 },
+  { id: 'b_akira', brand: 'Kanedo', name: 'Akiro', real: 'Moto du film Akira', price: 300000, hp: 260, mass: 300, top: 350, grip: 1.15, drive: 'RWD', color: '#c8102e', len: 2.35, wid: 0.8, hgt: 0.92, wb: 1.756, model: 'real', paint: null, bike: true, style: 'akira', rider: { seat: [0.4, 0.62], bars: [-0.28, 0.72], pegs: [-0.35, 0.36] }, thumb: 6 },
+  { id: 'b_h2r', brand: 'Kawazaki', name: 'Ninjo H2R', real: 'Kawasaki Ninja H2R', price: 500000, hp: 320, mass: 296, top: 400, grip: 1.18, drive: 'RWD', color: '#111114', len: 2.07, wid: 0.84, hgt: 1.13, wb: 1.426, model: 'real', paint: null, bike: true, style: 'sport', rider: { seat: [0.25, 0.82], bars: [-0.42, 0.86], pegs: [0.28, 0.4] }, thumb: 0 },
+];
+// toutes les voitures puis toutes les motos (ordre fixe : sert aussi au code de partie)
+export const VEHICLES = [...CARS, ...BIKES];
+
 // Auteurs des modèles 3D (licence CC-BY 4.0 : https://creativecommons.org/licenses/by/4.0/).
 // Modèles modifiés pour le jeu : orientation, échelle, roues séparées, compression.
 export const CREDITS = [
@@ -50,18 +70,30 @@ export const CREDITS = [
   { id: 'laferrari', title: "2014 Ferrari LaFerrari", author: 'Ddiaz Design', url: 'https://sketchfab.com/3d-models/2014-ferrari-laferrari-8b46fa49718647de846387ef4c1e95b3' },
   { id: 'huayra', title: "Pagani Huayra [Free]", author: 'Black Snow', url: 'https://sketchfab.com/3d-models/pagani-huayra-free-c2d61a9f53a54a229547bb76e4b71e25' },
   { id: 'one', title: "Koenigsegg One Pro", author: 'Allay Design', url: 'https://sketchfab.com/3d-models/koenigsegg-one-pro-26d50f742f3241f5a36081d93205c764' },
+  { id: 'b_h2r', title: 'Kawasaki Ninja H2 [free]', author: 'Anshuman dutta', url: 'https://sketchfab.com/3d-models/kawasaki-ninja-h2-free-0ab38d6e39664b25bfaf9f5c3e0c767c' },
+  { id: 'b_zx6r', title: 'Kawasaki ninja ZX-6R', author: 'valvetin', url: 'https://sketchfab.com/3d-models/kawasaki-ninja-zx-6r-4af2b6840b8045a5af5e8df8a85f04fa' },
+  { id: 'b_panigale', title: '2021 Ducati Panigale V4 SP', author: 'Gratisphile', url: 'https://sketchfab.com/3d-models/2021-ducati-panigale-v4-sp-8c0632e4c54249758114490390f0b73f' },
+  { id: 'b_hayabusa', title: 'Suzuki Hayabusa', author: 'JUSTGAME', url: 'https://sketchfab.com/3d-models/suzuki-hayabusa-121f40c2c0974fb08823f3bd93c578fe' },
+  { id: 'b_gsx750', title: 'suzuki gsx 750 Bike 3D model', author: 'nouter2077', url: 'https://sketchfab.com/3d-models/suzuki-gsx-750-bike-3d-model-23a81cec59b24849bcc96027fd2871a7' },
+  { id: 'b_sport', title: 'Sports Bike', author: 'Futurealiti', url: 'https://sketchfab.com/3d-models/sports-bike-a80259b859c842d5824c25c61e0fc421' },
+  { id: 'b_akira', title: 'Akira Bike', author: 'Ryanwill679', url: 'https://sketchfab.com/3d-models/akira-bike-a5b1dc49808b40a9b94f9a4a3073d548' },
+  { id: 'b_cafe', title: 'motorcycle', author: 'Chenchanchong', url: 'https://sketchfab.com/3d-models/motorcycle-d3077af5fcf8464c884c6c1d611ff69b' },
+  { id: 'b_crf', title: '(FREE) Honda CRF 450', author: 'Jacobdesigns', url: 'https://sketchfab.com/3d-models/free-honda-crf-450-c80f0e732e844580af412958c9d67315' },
+  { id: 'b_ktm', title: 'KTM Dirt Bike', author: 'OCTbuilds', url: 'https://sketchfab.com/3d-models/ktm-dirt-bike-e31415580d7a4a0d95ebd53895566b8f' },
 ];
 
 export const PAINTS = ['#c8102e', '#ff8a00', '#ffd200', '#8bdc00', '#1fbf5f', '#38b6ff', '#1f4fd1', '#6a2bd9', '#ff3fa4', '#f0f0f0', '#9aa0a8', '#202226', '#0f5a3c', '#c9a227', '#5b2a1a', '#7a0019'];
 
 export function carById(id) {
-  return CARS.find((c) => c.id === id) || CARS[0];
+  return VEHICLES.find((c) => c.id === id) || CARS[0];
 }
 
 export const WHEEL_R = 0.35;
 
 // Géométrie physique déduite des dimensions réelles de chaque voiture
 export function carDims(def) {
+  if (def.bike)
+    return { halfW: 0.2, halfL: def.len / 2 - 0.12, wheelBase: def.wb / 2, track: 0.1, cz: 0, wheelRadius: WHEEL_R };
   return {
     halfW: def.wid / 2 - (def.model === 'real' ? 0.14 : 0.04),
     halfL: def.len / 2 - 0.08,

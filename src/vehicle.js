@@ -23,8 +23,14 @@ export class Vehicle {
     const bottom = MODEL_Y + 0.32; // dessous de caisse un peu relevé : ne frotte plus en haut des compressions (pentes, bol)
     const shoulder = MODEL_Y + 0.82;
     const roof = MODEL_Y + def.hgt - 0.05;
-    body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW, (shoulder - bottom) / 2, DIM.halfL)), new CANNON.Vec3(0, (shoulder + bottom) / 2, DIM.cz));
-    body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW * 0.7, (roof - shoulder) / 2, DIM.halfL * 0.38)), new CANNON.Vec3(0, (roof + shoulder) / 2, DIM.cz + 0.1));
+    if (def.bike) {
+      // moto : une caisse étroite (moto + pilote)
+      const top = MODEL_Y + def.hgt;
+      body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW, (top - bottom) / 2, DIM.halfL)), new CANNON.Vec3(0, (top + bottom) / 2, 0));
+    } else {
+      body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW, (shoulder - bottom) / 2, DIM.halfL)), new CANNON.Vec3(0, (shoulder + bottom) / 2, DIM.cz));
+      body.addShape(new CANNON.Box(new CANNON.Vec3(DIM.halfW * 0.7, (roof - shoulder) / 2, DIM.halfL * 0.38)), new CANNON.Vec3(0, (roof + shoulder) / 2, DIM.cz + 0.1));
+    }
     body.angularDamping = 0.08;
     body.linearDamping = 0.0;
     body.allowSleep = false;
@@ -32,7 +38,7 @@ export class Vehicle {
     this.body = body;
     this.simTime = 0;
     this.lastHit = null;
-    this.roofY = (MODEL_Y + 0.82 + MODEL_Y + def.hgt) / 2; // au-dessus = toit / haut de l'habitacle
+    this.roofY = def.bike ? 99 : (MODEL_Y + 0.82 + MODEL_Y + def.hgt) / 2; // au-dessus = toit / haut de l'habitacle (moto : crash seulement à l'envers / sur le côté)
     body.addEventListener('collide', (e) => {
       const c = e.contact;
       if (!c) return;
@@ -56,7 +62,7 @@ export class Vehicle {
       dampingRelaxation: 2.6,
       dampingCompression: 4.2,
       maxSuspensionForce: 1e6,
-      rollInfluence: 0.02,
+      rollInfluence: def.bike ? 0 : 0.02, // moto : les forces des pneus ne la font pas basculer
       axleLocal: new CANNON.Vec3(-1, 0, 0),
       chassisConnectionPointLocal: new CANNON.Vec3(),
       maxSuspensionTravel: 0.32,
@@ -254,6 +260,15 @@ export class Vehicle {
       av.x += fwd.x * dv;
       av.y += fwd.y * dv;
       av.z += fwd.z * dv;
+    }
+    if (this.def.bike) {
+      // moto : reste droite (l'inclinaison dans les virages est seulement visuelle)
+      const tilt = Math.asin(Math.max(-1, Math.min(1, right.y)));
+      const av = b.angularVelocity;
+      const rollRate = av.x * fwd.x + av.y * fwd.y + av.z * fwd.z;
+      const kk = contacts >= 1 ? 1 : 0.25;
+      const k = (tilt * this.mass * 30 - rollRate * this.mass * 5) * kk;
+      b.torque.vadd(this._tmp.set(fwd.x * k, fwd.y * k, fwd.z * k), b.torque);
     }
     if (contacts >= 2) {
       // Stabilisation anti-tonneau au sol
