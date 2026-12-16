@@ -40,11 +40,10 @@ export const RIDER_PARTS = [
   { key: 'stripe', name: 'Bande du casque', icon: '〰️' },
   { key: 'visor', name: 'Visière', icon: '🥽', visor: true },
   { key: 'suit', name: 'Combinaison', icon: '🧥' },
-  { key: 'accent', name: 'Détails combinaison', icon: '✨' },
   { key: 'gloves', name: 'Gants', icon: '🧤' },
   { key: 'boots', name: 'Bottes', icon: '🥾' },
 ];
-export const RIDER_DEFAULT = { helmet: '#c8102e', stripe: '#f0f0f0', visor: '#0b0d12', suit: '#202226', accent: '#c8102e', gloves: '#202226', boots: '#202226' };
+export const RIDER_DEFAULT = { helmet: '#c8102e', stripe: '#f0f0f0', visor: '#0b0d12', suit: '#202226', gloves: '#202226', boots: '#202226' };
 
 export function buildRider(def, colors = {}) {
   const C = { ...RIDER_DEFAULT, ...colors };
@@ -53,7 +52,6 @@ export function buildRider(def, colors = {}) {
   const g = new THREE.Group();
   g.name = 'rider';
   const suit = new THREE.MeshStandardMaterial({ color: C.suit, roughness: 0.55, metalness: 0.1 });
-  const accent = new THREE.MeshStandardMaterial({ color: C.accent, roughness: 0.4, metalness: 0.2 });
   const glove = new THREE.MeshStandardMaterial({ color: C.gloves, roughness: 0.7 });
   const bootM = new THREE.MeshStandardMaterial({ color: C.boots, roughness: 0.6 });
   const shell = new THREE.MeshPhysicalMaterial({ color: C.helmet, roughness: 0.25, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.08 });
@@ -66,14 +64,10 @@ export function buildRider(def, colors = {}) {
   const lean = LEAN[style];
   const torsoL = 0.56;
   const neck = V(0, hip.y + Math.cos(lean) * torsoL, hip.z - Math.sin(lean) * torsoL);
-  // tronc (deux segments : ventre, poitrine) + bosse dorsale aux couleurs du casque
+  // tronc (deux segments : ventre, poitrine)
   const chest = hip.clone().lerp(neck, 0.55);
   limb(g, hip, chest, 0.15, 0.16, suit);
   limb(g, chest, neck, 0.16, 0.13, suit);
-  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), accent);
-  hump.position.copy(chest).add(V(0, 0.12 * Math.cos(lean - 0.6), 0.06));
-  hump.scale.set(1, 0.6, 1.4);
-  g.add(hump);
 
   // tête + casque (coque colorée, visière sombre, mentonnière)
   const headDir = V(0, Math.cos(lean * 0.55), -Math.sin(lean * 0.55));
@@ -123,5 +117,5 @@ export function buildRider(def, colors = {}) {
   });
   // œil du pilote (caméra intérieure) : devant la visière
   const eye = head.clone().add(V(0, 0.02, -0.12));
-  return { group: g, mats: { helmet: shell, stripe: stripeM, visor, suit, accent, gloves: glove, boots: bootM }, eye };
+  return { group: g, mats: { helmet: shell, stripe: stripeM, visor, suit, gloves: glove, boots: bootM }, eye };
 }

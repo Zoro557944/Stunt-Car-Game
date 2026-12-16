@@ -55,7 +55,7 @@ export function normalizeSave(data) {
     const ok = P.visor ? VISORS : PAINTS;
     s.rider[P.key] = typeof rd[P.key] === 'string' && ok.includes(rd[P.key].toLowerCase()) ? rd[P.key].toLowerCase() : RIDER_DEFAULT[P.key];
   }
-  if (!data.rider) s.rider.helmet = s.rider.accent = s.helmet; // ancienne sauvegarde : casque déjà choisi
+  if (!data.rider) s.rider.helmet = s.helmet; // ancienne sauvegarde : casque déjà choisi
   s.helmet = s.rider.helmet;
   s.questsDone = { ...(data.questsDone || {}) };
   s.starsFound = { ...(data.starsFound || {}) };
@@ -506,7 +506,6 @@ function readCompact(all) {
     const hk = r.u(5);
     if (hk > 0 && PAINTS[hk - 1]) s.helmet = PAINTS[hk - 1];
     s.rider = { ...RIDER_DEFAULT, helmet: s.helmet || RIDER_DEFAULT.helmet };
-    if (ver < 4) s.rider.accent = s.rider.helmet;
   }
   if (ver >= 4) {
     for (const P of RIDER_PARTS) {

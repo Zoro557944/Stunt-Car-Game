@@ -134,7 +134,7 @@ arbres enneigés. Mettre `false` pour revenir à l'herbe.
 - Un pilote (combinaison, gants, bottes, casque) est assis sur la moto et penche dans les virages.
 - Prix de 14 400 $ (KTN 450 Cross) à **600 000 $** (Ninjo H2R) ; vitesse max de 184 à **420 km/h**.
 - **Menu Pilote** (garage, onglet Motos → « 🎨 Personnaliser le pilote ») : couleur du **casque**, de la **bande du casque**,
-  de la **visière** (fumée, iridium or, bleu…), de la **combinaison**, de ses **détails**, des **gants** et des **bottes**.
+  de la **visière** (fumée, iridium or, bleu…), de la **combinaison**, des **gants** et des **bottes**.
   Aperçu en direct sur la moto, **300 $** par partie modifiée.
 - Modèles allégés (textures 512 px) pour ne pas saturer la mémoire des téléphones ; les modèles qui ne sont plus
   affichés sont libérés de la mémoire.

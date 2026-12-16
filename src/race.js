@@ -393,7 +393,7 @@ export class Race {
       list.map(async (b) => {
         const def = carById(b.car);
         const template = await loadRealModel(b.car);
-        const visual = buildCarVisual(def, b.color, { assets: this.game.assets, template, rider: { helmet: b.helmet, accent: b.helmet } });
+        const visual = buildCarVisual(def, b.color, { assets: this.game.assets, template, rider: { helmet: b.helmet } });
         const group = new THREE.Group();
         visual.root.position.y = 0;
         group.add(visual.root);
