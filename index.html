@@ -196,7 +196,7 @@
      haut-gauche : argent | haut-centre : menus | haut-droite : minicarte
      bas-gauche : direction | bas-centre : compteur | bas-droite : pédales, nitro, frein à main */
   #touch, #dchip { display: none; }
-  html.touch { --big: clamp(56px, calc(21 * var(--vh, 1vh)), 84px); --sm: clamp(42px, calc(14 * var(--vh, 1vh)), 60px); --gap: clamp(8px, calc(2.2 * var(--vh, 1vh)), 14px); --pad: max(10px, calc(env(safe-area-inset-left) + 4px)); --padr: max(26px, calc(env(safe-area-inset-right) + 18px)); --padt: max(12px, calc(env(safe-area-inset-top) + 6px)); --padb: max(0px, env(safe-area-inset-bottom)); }
+  html.touch { --big: clamp(63px, calc(23.5 * var(--vh, 1vh)), 94px); --sm: clamp(47px, calc(15.7 * var(--vh, 1vh)), 67px); --gap: clamp(8px, calc(2.2 * var(--vh, 1vh)), 14px); --pad: max(10px, calc(env(safe-area-inset-left) + 4px)); --padr: max(26px, calc(env(safe-area-inset-right) + 18px)); --padt: max(12px, calc(env(safe-area-inset-top) + 6px)); --padb: max(0px, env(safe-area-inset-bottom)); }
   html.touch #touch { display: block; }
   html.touch #qhud { display: none; }
   html.touch #money { top: var(--padt); left: var(--pad); font-size: clamp(18px, calc(6 * var(--vh, 1vh)), 26px); }
@@ -218,13 +218,13 @@
   html.touch #airtime { bottom: calc(40px + clamp(90px, calc(29 * var(--vh, 1vh)), 130px)); font-size: 20px; }
   html.touch #popup { top: 34%; font-size: 16px; }
   html.touch #popup .big { font-size: 30px; }
-  .tb { position: fixed; z-index: 7; width: var(--big); height: var(--big); border-radius: 50%; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.4); display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: #fff; -webkit-tap-highlight-color: transparent; }
+  .tb { position: fixed; z-index: 7; width: var(--big); height: var(--big); border-radius: 50%; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.4); display: flex; align-items: center; justify-content: center; font-size: 29px; font-weight: 800; color: #fff; -webkit-tap-highlight-color: transparent; }
   .tb.on { background: rgba(255,176,0,.6); }
-  .tb.sm { width: var(--sm); height: var(--sm); font-size: 14px; }
+  .tb.sm { width: var(--sm); height: var(--sm); font-size: 15px; }
   /* ▲/▼ remontés (--lift) pour ne pas être gênés par le bandeau en bas à droite ;
      côté gauche en bas (--liftl) pour ne pas chevaucher ↺ / 🎥 ;
      N2O au-dessus de ◀ et FAM au-dessus de ▶ : on garde l'accélérateur sous le pouce droit */
-  html.touch { --lift: 46px; --liftl: 46px; }
+  html.touch { --lift: 58px; --liftl: 58px; }
   #t-left { margin-bottom: var(--padb, 0px); left: var(--pad); bottom: calc(var(--gap) + var(--liftl, 0px)); }
   #t-right { margin-bottom: var(--padb, 0px); left: calc(var(--pad) + var(--big) + var(--gap)); bottom: calc(var(--gap) + var(--liftl, 0px)); }
   #t-gas { margin-bottom: var(--padb, 0px); right: var(--padr); bottom: calc(var(--gap) + var(--lift, 0px)); }
@@ -232,7 +232,7 @@
   #t-nitro { margin-bottom: var(--padb, 0px); left: calc(var(--pad) + (var(--big) - var(--sm)) / 2); bottom: calc(var(--gap) * 2 + var(--big) + var(--liftl, 0px)); }
   #t-hb { margin-bottom: var(--padb, 0px); right: calc(var(--padr) + (var(--big) - var(--sm)) / 2); bottom: calc(var(--gap) * 2 + var(--big) + var(--lift, 0px)); }
   /* écran très bas (barres Safari visibles) : un peu moins remonté pour ne pas toucher le badge 📅 */
-  @media (max-height: 250px) { html.touch { --liftl: 32px; }
+  @media (max-height: 250px) { html.touch { --liftl: 40px; }
     /* pas la place sous la minicarte : FAM se met juste à gauche de ▼ */
     #t-hb { right: calc(var(--padr) + var(--big) * 2 + var(--gap) * 2); bottom: calc(var(--gap) + var(--lift, 0px) + (var(--big) - var(--sm)) / 2); } }
   /* paysage : ↺ / 🎥 alignés à droite de N2O / FAM (une seule rangée de 4 au-dessus des flèches) */
